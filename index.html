@@ -1,0 +1,3201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Conveyor.io — Factory Warfare</title>
+<link rel="icon" type="image/png" href="./assets/ui/favicon.png" />
+<meta name="theme-color" content="#10131a" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  @font-face {
+    font-family: 'KenneyFuture';
+    src: url('./assets/ui/KenneyFuture.ttf') format('truetype');
+    font-display: swap;
+  }
+
+  :root {
+    --bg-dark: #10131a;
+    --panel-bg: rgba(21, 24, 32, 0.94);
+    --panel-bg-solid: #151820;
+    --border-col: #454a54;
+    --border-bright: #6b7280;
+    --accent: #ffd37f;
+    --accent-dim: #b89248;
+    --danger: #ff5c5c;
+    --success: #6ee7b7;
+    --cyan: #67e8f9;
+    --text-main: #e5e7eb;
+    --text-dim: #9ca3af;
+    --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', 'Courier New', monospace;
+    --font-display: 'KenneyFuture', var(--font-mono);
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-dark);
+    color: var(--text-main);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  #gameCanvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  /* Mindustry-style Panel Base */
+  .m-panel {
+    position: fixed;
+    background: var(--panel-bg);
+    border: 2px solid var(--border-col);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 211, 127, 0.06);
+    padding: 8px 10px;
+    z-index: 20;
+    pointer-events: auto;
+  }
+
+  /* Applied dynamically when kenney_ui-pack-space-expansion.zip is loaded */
+  .m-panel.ui-skinned {
+    border-width: 10px;
+    border-style: solid;
+    border-image-slice: 14 fill;
+    border-image-repeat: stretch;
+    background: rgba(14, 18, 26, 0.88);
+    padding: 4px 6px;
+  }
+
+  .m-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    border-bottom: 2px solid var(--border-col);
+    padding-bottom: 4px;
+    margin-bottom: 6px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    text-transform: uppercase;
+    font-size: 11px;
+  }
+
+  .m-btn {
+    background: #1d222d;
+    border: 2px solid var(--border-col);
+    color: var(--text-main);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 7px;
+    cursor: pointer;
+    transition: border-color 0.1s, background 0.1s, color 0.1s;
+  }
+  .m-btn:hover {
+    border-color: var(--accent);
+    background: #272d3b;
+  }
+  .m-btn.active {
+    border-color: var(--accent);
+    background: rgba(255, 211, 127, 0.18);
+    color: var(--accent);
+  }
+  .m-btn.danger {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+  .m-btn.danger:hover {
+    background: rgba(255, 92, 92, 0.2);
+  }
+
+  /* Bars */
+  .m-bar-wrap {
+    position: relative;
+    height: 16px;
+    background: #0c0f14;
+    border: 1px solid #353a45;
+    margin-bottom: 4px;
+    overflow: hidden;
+  }
+  .m-bar-fill {
+    height: 100%;
+    transition: width 0.15s linear;
+  }
+  .m-bar-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px;
+    font-size: 10px;
+    font-weight: 700;
+    text-shadow: 1px 1px 1px #000;
+  }
+
+  /* TOP-LEFT: Factory HUB */
+  #hud-hub {
+    top: 10px;
+    left: 10px;
+    width: 262px;
+  }
+  .hub-actions {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .oc-row {
+    display: flex;
+    gap: 3px;
+    margin-top: 5px;
+  }
+  .oc-row .m-btn {
+    flex: 1;
+    padding: 3px 0;
+    font-size: 10px;
+    text-align: center;
+  }
+
+  /* TOP-CENTER: Duel HUD */
+  #hud-duel {
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 410px;
+    max-width: calc(100vw - 550px);
+    min-width: 310px;
+  }
+  .duel-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+    font-size: 11px;
+  }
+  .timer-box {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--accent);
+    background: #0c0f14;
+    border: 1px solid var(--border-col);
+    padding: 1px 8px;
+  }
+  .tug-wrap {
+    position: relative;
+    height: 20px;
+    background: #2b181b;
+    border: 2px solid var(--border-col);
+    display: flex;
+    overflow: hidden;
+  }
+  .tug-player {
+    background: linear-gradient(90deg, #1d4ed8, #38bdf8);
+    height: 100%;
+    transition: width 0.25s ease;
+  }
+  .tug-midline {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--accent);
+    z-index: 2;
+  }
+  .tug-labels {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 7px;
+    font-size: 11px;
+    font-weight: 800;
+    text-shadow: 1px 1px 2px #000;
+    z-index: 3;
+  }
+  .rival-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 5px;
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+  .clutch-alert {
+    display: none;
+    margin-top: 5px;
+    padding: 3px 6px;
+    background: rgba(255, 92, 92, 0.22);
+    border: 1px solid var(--danger);
+    color: #ffd1d1;
+    font-weight: 800;
+    font-size: 10px;
+    text-align: center;
+    cursor: pointer;
+    animation: pulseRed 0.7s infinite alternate;
+  }
+  @keyframes pulseRed {
+    from { background: rgba(255, 92, 92, 0.18); }
+    to { background: rgba(255, 92, 92, 0.45); }
+  }
+
+  /* TOP-RIGHT: Market Ticker */
+  #hud-market {
+    top: 10px;
+    right: 10px;
+    width: 248px;
+  }
+  .market-row {
+    display: grid;
+    grid-template-columns: 18px 1fr 48px 44px;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 4px;
+    border-bottom: 1px solid #232834;
+    font-size: 10.5px;
+  }
+  .market-row:last-child { border-bottom: none; }
+  .market-row.surge {
+    background: rgba(255, 211, 127, 0.14);
+    border: 1px solid var(--accent);
+  }
+  .item-dot {
+    width: 11px;
+    height: 11px;
+    border: 1px solid rgba(255,255,255,0.45);
+    display: inline-block;
+  }
+  .item-icon-img {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+    image-rendering: pixelated;
+    display: block;
+  }
+
+  /* BOTTOM-RIGHT: Mindustry Build Dock */
+  #hud-dock {
+    bottom: 10px;
+    right: 10px;
+    display: flex;
+    gap: 6px;
+    padding: 6px;
+  }
+  .dock-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 78px);
+    gap: 4px;
+  }
+  .dock-cats {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border-left: 2px solid var(--border-col);
+    padding-left: 6px;
+  }
+  .cat-btn {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    padding: 0;
+  }
+  .cat-btn img {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+  }
+  .build-tile {
+    position: relative;
+    background: #1b202b;
+    border: 2px solid var(--border-col);
+    padding: 4px 4px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    height: 66px;
+    text-align: center;
+  }
+  .build-tile:hover {
+    border-color: var(--accent);
+    background: #242b38;
+  }
+  .build-tile.active {
+    border-color: var(--accent);
+    background: rgba(255, 211, 127, 0.16);
+    box-shadow: inset 0 0 8px rgba(255, 211, 127, 0.25);
+  }
+  .build-tile.locked {
+    opacity: 0.4;
+    filter: grayscale(1);
+  }
+  .build-key {
+    position: absolute;
+    top: 2px;
+    left: 3px;
+    font-size: 9px;
+    color: var(--accent);
+    font-weight: 800;
+    line-height: 1;
+  }
+  .build-key img {
+    width: 15px;
+    height: 15px;
+    display: block;
+    image-rendering: pixelated;
+  }
+  .build-thumb {
+    width: 22px;
+    height: 22px;
+    margin-top: 4px;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+  .build-name {
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1.05;
+  }
+  .build-cost {
+    font-size: 9.5px;
+    color: var(--success);
+    font-weight: 700;
+  }
+  .build-cost.cant-afford {
+    color: var(--danger);
+  }
+
+  /* BOTTOM-LEFT: Inspector & Controls Hint */
+  #hud-inspector {
+    bottom: 10px;
+    left: 10px;
+    width: 268px;
+    display: none;
+  }
+  #hud-hint {
+    bottom: 10px;
+    left: 10px;
+    width: 268px;
+    font-size: 10px;
+    color: var(--text-dim);
+    line-height: 1.45;
+  }
+  .recipe-btn {
+    width: 100%;
+    text-align: left;
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 7px;
+  }
+
+  /* BROWNOUT OVERLAY */
+  #brownout-banner {
+    position: fixed;
+    top: 108px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(180, 20, 20, 0.92);
+    border: 2px solid #ff8a8a;
+    color: #fff;
+    padding: 6px 18px;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    z-index: 30;
+    display: none;
+    animation: pulseRed 0.4s infinite alternate;
+  }
+
+  /* FIRST-LOAD ASSET PROMPT BADGE */
+  #asset-prompt-badge {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(21, 24, 32, 0.95);
+    border: 2px solid var(--cyan);
+    color: var(--text-main);
+    padding: 6px 12px;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 35;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.65);
+  }
+  #asset-prompt-badge b { color: var(--accent); cursor: pointer; text-decoration: underline; }
+  #asset-prompt-close {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-weight: 800;
+    font-size: 12px;
+    padding: 0 2px;
+  }
+  #asset-prompt-close:hover { color: #fff; }
+
+  /* FULL-PAGE DRAG-AND-DROP OVERLAY */
+  #drag-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 15, 26, 0.86);
+    border: 4px dashed var(--accent);
+    z-index: 90;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+  }
+  #drag-overlay b {
+    font-family: var(--font-display);
+    font-size: 24px;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+  }
+  #drag-overlay span {
+    color: var(--cyan);
+    font-size: 13px;
+  }
+
+  /* MODAL OVERLAYS (Perks / Elimination / Victory / Asset Manager) */
+  #modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 10, 15, 0.82);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+  }
+  .modal-box {
+    background: var(--panel-bg-solid);
+    border: 2px solid var(--accent);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85);
+    width: 540px;
+    max-width: 94vw;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 18px 20px;
+  }
+  .modal-box.wide {
+    width: 760px;
+  }
+  .modal-title {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-bottom: 2px solid var(--border-col);
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .perk-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .perk-card {
+    background: #1b202b;
+    border: 2px solid var(--border-col);
+    padding: 12px 10px;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color 0.12s, transform 0.12s;
+  }
+  .perk-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    background: #232a38;
+  }
+  .perk-title {
+    color: var(--accent);
+    font-weight: 800;
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  .perk-desc {
+    color: var(--text-dim);
+    font-size: 10.5px;
+    line-height: 1.35;
+  }
+  .autopsy-box {
+    background: #0d1016;
+    border: 1px solid var(--danger);
+    padding: 10px 12px;
+    margin: 12px 0;
+    line-height: 1.5;
+    font-size: 12px;
+    color: #fecaca;
+  }
+  .play-again-btn {
+    width: 100%;
+    padding: 10px;
+    font-size: 14px;
+    background: var(--accent);
+    color: #111;
+    border: none;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    font-family: var(--font-mono);
+  }
+  .play-again-btn:hover {
+    background: #ffe2a8;
+  }
+
+  /* ASSET MANAGER STYLES */
+  .am-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .am-dropzone {
+    border: 2px dashed var(--accent-dim);
+    background: #0d1016;
+    padding: 18px 14px;
+    text-align: center;
+    cursor: pointer;
+    margin-bottom: 12px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .am-dropzone:hover, .am-dropzone.over {
+    border-color: var(--accent);
+    background: rgba(255, 211, 127, 0.08);
+  }
+  .pack-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .pack-card {
+    background: #1b202b;
+    border: 1px solid var(--border-col);
+    padding: 8px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .pack-card.loaded {
+    border-color: var(--success);
+    background: rgba(110, 231, 183, 0.08);
+  }
+  .pack-badge {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border: 1px solid var(--border-col);
+    color: var(--text-dim);
+  }
+  .pack-card.loaded .pack-badge {
+    border-color: var(--success);
+    color: var(--success);
+  }
+  .picker-layout {
+    display: grid;
+    grid-template-columns: 180px 1fr;
+    gap: 10px;
+    min-height: 320px;
+  }
+  .slot-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 360px;
+    overflow-y: auto;
+    border-right: 1px solid var(--border-col);
+    padding-right: 8px;
+  }
+  .slot-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 7px;
+    text-align: left;
+    font-size: 10.5px;
+  }
+  .slot-preview {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+    image-rendering: pixelated;
+    background: #0c0f14;
+    border: 1px solid #353a45;
+  }
+  .thumb-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    gap: 6px;
+    max-height: 320px;
+    overflow-y: auto;
+    align-content: start;
+    padding: 4px;
+    background: #0d1016;
+    border: 1px solid var(--border-col);
+  }
+  .thumb-item {
+    background: #1b202b;
+    border: 2px solid #2d3442;
+    padding: 4px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .thumb-item:hover {
+    border-color: var(--accent);
+  }
+  .thumb-item.selected {
+    border-color: var(--success);
+    background: rgba(110, 231, 183, 0.14);
+  }
+  .thumb-item img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+  .thumb-item span {
+    font-size: 8.5px;
+    color: var(--text-dim);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Toast notification */
+  #toast {
+    position: fixed;
+    bottom: 88px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(21, 24, 32, 0.96);
+    border: 2px solid var(--accent);
+    color: var(--accent);
+    padding: 5px 14px;
+    font-weight: 700;
+    font-size: 11px;
+    z-index: 40;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .tug-wrap.flash { animation: pulseRed .5s infinite alternate; }
+  .m-btn.clutch { border-color: var(--accent); animation: pulseGold .45s infinite alternate; }
+  @keyframes pulseGold {
+    from { box-shadow: 0 0 0 rgba(255,211,127,0); }
+    to { box-shadow: 0 0 14px var(--accent); background: rgba(255,211,127,.35); }
+  }
+  #center-banner {
+    position: fixed;
+    top: 32%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    text-align: center;
+    z-index: 45;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .35s;
+    text-shadow: 0 2px 14px #000;
+    width: 90vw;
+  }
+  #center-banner b {
+    font-family: var(--font-display);
+    display: block;
+    font-size: 34px;
+    color: var(--accent);
+    letter-spacing: .12em;
+  }
+  #center-banner span { font-size: 14px; }
+  #bar-stress.hot { animation: pulseRed .4s infinite alternate; }
+  #tooltip {
+    position: fixed;
+    display: none;
+    z-index: 60;
+    pointer-events: none;
+    max-width: 260px;
+    background: #0d1016;
+    border: 2px solid var(--accent);
+    padding: 7px 9px;
+    font-size: 11px;
+    line-height: 1.4;
+    box-shadow: 0 4px 16px rgba(0,0,0,.8);
+  }
+  #tooltip b { color: var(--accent); letter-spacing: .06em; text-transform: uppercase; }
+  #tooltip .ex { margin-top: 5px; padding-top: 4px; border-top: 1px solid var(--border-col); color: var(--cyan); }
+  #tooltip .lk { margin-top: 4px; color: var(--danger); font-weight: 700; }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- TOP-LEFT: Factory HUB -->
+<div id="hud-hub" class="m-panel">
+  <div class="m-header">
+    <span>FACTORY HUB</span>
+    <div class="hub-actions">
+      <button id="btn-assets" class="m-btn" style="padding:1px 6px;font-size:10px;border-color:var(--cyan);color:var(--cyan);">ASSETS</button>
+      <button id="btn-speed" class="m-btn" style="padding:1px 6px;font-size:10px;">1x SPD</button>
+    </div>
+  </div>
+
+  <div class="m-bar-wrap">
+    <div id="bar-cash" class="m-bar-fill" style="width:100%;background:linear-gradient(90deg,#b4882a,#ffd37f);"></div>
+    <div class="m-bar-label">
+      <span>CASH</span>
+      <span id="val-cash">$150</span>
+    </div>
+  </div>
+
+  <div class="m-bar-wrap">
+    <div id="bar-rev" class="m-bar-fill" style="width:40%;background:linear-gradient(90deg,#1d4ed8,#38bdf8);"></div>
+    <div class="m-bar-label">
+      <span>REV / SEC</span>
+      <span id="val-rev">+$0.0/s</span>
+    </div>
+  </div>
+
+  <div class="m-bar-wrap">
+    <div id="bar-power" class="m-bar-fill" style="width:30%;background:linear-gradient(90deg,#059669,#34d399);"></div>
+    <div class="m-bar-label">
+      <span>POWER</span>
+      <span id="val-power">15 / 50 kW (30%)</span>
+    </div>
+  </div>
+
+  <div class="m-bar-wrap">
+    <div id="bar-stress" class="m-bar-fill" style="width:0%;background:linear-gradient(90deg,#d97706,#ef4444);"></div>
+    <div class="m-bar-label">
+      <span>GRID STRESS</span>
+      <span id="val-stress">0%</span>
+    </div>
+  </div>
+
+  <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-dim);margin-top:3px;">
+    <span>OVERCLOCK (SPEED / PWR)</span>
+    <span id="val-yield" style="color:var(--success);">COAST: 100%</span>
+  </div>
+  <div class="oc-row" id="oc-buttons">
+    <button class="m-btn active" data-oc="1">1.0x</button>
+    <button class="m-btn" data-oc="1.25">1.25x</button>
+    <button class="m-btn" data-oc="1.5">1.5x</button>
+    <button class="m-btn" data-oc="1.75">1.75x</button>
+    <button class="m-btn" data-oc="2">2.0x</button>
+  </div>
+</div>
+
+<!-- TOP-CENTER: Quarterly Audit Duel HUD -->
+<div id="hud-duel" class="m-panel">
+  <div class="duel-meta">
+    <span id="duel-round" style="font-weight:800;color:var(--accent);">ROUND 1 / 5</span>
+    <span id="duel-timer" class="timer-box">02:00</span>
+    <span id="duel-alive" style="color:var(--cyan);font-weight:700;">32 ALIVE</span>
+  </div>
+
+  <div class="tug-wrap">
+    <div id="tug-player" class="tug-player" style="width:50%;"></div>
+    <div class="tug-midline"></div>
+    <div class="tug-labels">
+      <span id="duel-you">YOU: $0</span>
+      <span id="duel-rival">RIVAL: $0</span>
+    </div>
+  </div>
+
+  <div class="rival-info">
+    <span>RIVAL EXPORT: <strong id="rival-export" style="color:var(--accent);">IRON PLATE</strong></span>
+    <span id="duel-diff" style="font-weight:700;">EVEN</span>
+  </div>
+  <div id="clutch-alert" class="clutch-alert">TRAILING! HIT OVERCLOCK OR DUMP SILOS!</div>
+</div>
+
+<!-- TOP-RIGHT: Market Ticker -->
+<div id="hud-market" class="m-panel">
+  <div class="m-header">
+    <span>LIVE MARKET</span>
+    <span id="surge-tag" style="color:var(--text-dim);font-size:10px;">NO SURGE</span>
+  </div>
+  <div id="market-list"></div>
+</div>
+
+<!-- BROWNOUT BANNER -->
+<div id="brownout-banner">⚡ GRID BROWNOUT — MACHINES FROZEN (<span id="brownout-sec">10.0</span>s) ⚡</div>
+
+<!-- BOTTOM-LEFT: Contextual Inspector -->
+<div id="hud-inspector" class="m-panel">
+  <div class="m-header">
+    <span id="insp-title">INSPECTOR</span>
+    <button class="m-btn" id="insp-close" style="padding:0 5px;">✕</button>
+  </div>
+  <div id="insp-body"></div>
+</div>
+
+<!-- BOTTOM-LEFT: Controls Hint (shown when inspector is closed) -->
+<div id="hud-hint" class="m-panel">
+  <div style="color:var(--accent);font-weight:700;margin-bottom:3px;">CONTROLS</div>
+  <div><b>Drag Belt [1]</b>: Auto-route corners</div>
+  <div><b>[R]</b>: Rotate &nbsp;|&nbsp; <b>[U]</b>: 1-Click Upgrade</div>
+  <div><b>Right-Click / [X]</b>: Demolish (75% refund)</div>
+  <div><b>Click Machine [Q]</b>: Swap Recipe / Toggle Silo</div>
+  <div style="margin-top:4px;color:var(--cyan);" id="zone-hint">Click locked Mid-Island / Center tiles to expand!</div>
+</div>
+
+<!-- BOTTOM-RIGHT: Mindustry Build Dock -->
+<div id="hud-dock" class="m-panel">
+  <div class="dock-grid" id="dock-grid"></div>
+  <div class="dock-cats">
+    <button class="m-btn cat-btn active" data-cat="all" title="All Buildings">⚙</button>
+    <button class="m-btn cat-btn" data-cat="logistics" title="Logistics">➔</button>
+    <button class="m-btn cat-btn" data-cat="production" title="Production">⛏</button>
+    <button class="m-btn cat-btn" data-cat="tools" title="Tools & Power">⚡</button>
+  </div>
+</div>
+
+<!-- FIRST-LOAD ASSET PROMPT BADGE -->
+<div id="asset-prompt-badge">
+  <span>Drop your <b>.zip</b> asset packs anywhere or click <b id="asset-prompt-open">[ASSETS]</b> to load sprites</span>
+  <button id="asset-prompt-close" title="Dismiss">✕</button>
+</div>
+
+<!-- FULL-PAGE DRAG OVERLAY -->
+<div id="drag-overlay">
+  <b>DROP ASSET PACKS HERE</b>
+  <span>Supports Workshop Factory, Pixel Ores, Game-Icons, Kenney Tiny Factory, Sci-Fi RTS, Space UI & Input Prompts</span>
+</div>
+
+<!-- TOAST & BANNERS -->
+<div id="center-banner"></div>
+<div id="tooltip"></div>
+<div id="toast"></div>
+
+<!-- MODAL BACKDROP -->
+<div id="modal-backdrop">
+  <div class="modal-box" id="modal-content"></div>
+</div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. CONSTANTS, ITEMS, BUILDINGS & FORMULAS (100% PRESERVED)
+  // =========================================================================
+  const GRID_W = 22;
+  const GRID_H = 14;
+  const ROUND_DURATION = 120; // 2 minutes per round
+  const ACTIVE_PLAYERS_BY_ROUND = [32, 16, 8, 4, 2];
+  const RIVAL_TARGETS = [650, 2600, 10500, 35000, 95000];
+  const SURVIVORS = [16, 8, 4, 2, 1];
+  const ROUND_INFO = [
+    {t:'SETUP', f:'Build fast. Get cash flowing: smelt Iron & Copper.'},
+    {t:'PIVOT', f:'Assemblers & Splitters online. Buy cheap ruins, make Tier 2 goods.'},
+    {t:'SURGE', f:'Silicon is open. Microchips pay 3.5x, and your rival wants them too.'},
+    {t:'CRUNCH', f:'Coast is drying up. Gold is open: rebuild inland now.'},
+    {t:'FINALS', f:'Whole island open, belts 1.5x. Quantum Cores pay 3.5x. Watch your grid!'}
+  ];
+  const UNLOCK_ROUND = { assembler: 2, splitter: 2 };
+  const RIVAL_NAMES = ['Rustbelt_Rex','KilnQueen','GearGoblin','xX_Smelt_Xx','CopperCat','BoltBaron','SlagSultan','OverclockOllie','TinTycoon','PipeDream'];
+
+  function mulberry32(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+  let rng = mulberry32(1);
+  const pickName = () => RIVAL_NAMES[Math.floor(rng()*RIVAL_NAMES.length)];
+  const newStats = () => ({ brown: 0, sold: {}, startMult: null, switches: [] });
+  const beltMult = () => state.beltSpeedPerk * (state.round >= 5 ? 1.5 : 1);
+  const ord = n => { const x=['th','st','nd','rd'], v=n%100; return n+(x[(v-20)%10]||x[v]||x[0]); };
+
+  // Directions: 0=Right, 1=Down, 2=Left, 3=Up
+  const DX = [1, 0, -1, 0];
+  const DY = [0, 1, 0, -1];
+
+  const ORES = {
+    iron_ore:    { name: 'Iron Ore',    color: '#94a3b8' },
+    copper_ore:  { name: 'Copper Ore',  color: '#ea8c55' },
+    silicon_ore: { name: 'Silicon Ore', color: '#38bdf8' },
+    gold_ore:    { name: 'Gold Ore',    color: '#facc15' }
+  };
+
+  const ITEMS = {
+    iron_plate:    { name: 'Iron Plate',    short: 'I.Plate', base: 2,  B: 2.5, color: '#cbd5e1', tier: 1 },
+    copper_wire:   { name: 'Copper Wire',   short: 'C.Wire',  base: 2,  B: 2.5, color: '#fb923c', tier: 1 },
+    steel_gear:    { name: 'Steel Gear',    short: 'Gear',    base: 7,  B: 1.2, color: '#64748b', tier: 2, inputs: { iron_plate: 2 } },
+    circuit_board: { name: 'Circuit Board', short: 'Circuit', base: 12, B: 1.0, color: '#34d399', tier: 2, inputs: { iron_plate: 1, copper_wire: 1 } },
+    microchip:     { name: 'Microchip',     short: 'Chip',    base: 32, B: 0.6, color: '#38bdf8', tier: 3, inputs: { circuit_board: 1, silicon_ore: 1 } },
+    quantum_core:  { name: 'Quantum Core',  short: 'Quantum', base: 75, B: 0.3, color: '#e879f9', tier: 3, inputs: { microchip: 1, gold_ore: 1 } }
+  };
+  const SELLABLE_KEYS = Object.keys(ITEMS);
+  const ASSEMBLER_RECIPES = ['steel_gear', 'circuit_board', 'microchip', 'quantum_core'];
+
+  const BUILDINGS = {
+    belt:      { name: 'Belt',      key: '1', cat: 'logistics',  C0: 2,   r: 0,    power: 0,  speed: 2, upgradeable: true },
+    splitter:  { name: 'Splitter',  key: '2', cat: 'logistics',  C0: 15,  r: 0,    power: 0,  speed: 4, upgradeable: false },
+    silo:      { name: 'Silo',      key: '3', cat: 'logistics',  C0: 60,  r: 0.10, power: 0,  speed: 4, upgradeable: false },
+    miner:     { name: 'Miner',     key: '4', cat: 'production', C0: 25,  r: 0.12, power: 5,  speed: 1, upgradeable: true },
+    smelter:   { name: 'Smelter',   key: '5', cat: 'production', C0: 35,  r: 0.12, power: 10, speed: 1, upgradeable: true },
+    assembler: { name: 'Assembler', key: '6', cat: 'production', C0: 120, r: 0.14, power: 20, speed: 1, upgradeable: true },
+    generator: { name: 'Generator', key: '7', cat: 'tools',      C0: 75,  r: 0.15, power: -50,speed: 0, upgradeable: false }
+  };
+
+  const TOOLS = {
+    upgrade:  { name: 'Upgrade',  key: 'U', cat: 'tools' },
+    demolish: { name: 'Demolish', key: 'X', cat: 'tools' },
+    select:   { name: 'Inspect',  key: 'Q', cat: 'tools' }
+  };
+
+  const TIER_SPEED = [0, 1.0, 2.0, 4.0];
+  const TIER_POWER = [0, 1.0, 2.4, 5.5];
+  const TIER_UPGRADE_MULT = [0, 0, 2.5, 7.5];
+
+  // =========================================================================
+  // 2. LIVE ASSET REPLACEMENT SYSTEM (JSZip + Visual Sprite Picker)
+  // =========================================================================
+  const SPRITE_SLOTS = [
+    { id: 'belt',        label: 'Conveyor Belt',  group: 'Buildings' },
+    { id: 'splitter',    label: 'Splitter',       group: 'Buildings' },
+    { id: 'silo',        label: 'Silo',           group: 'Buildings' },
+    { id: 'miner',       label: 'Miner',          group: 'Buildings' },
+    { id: 'smelter',     label: 'Smelter',        group: 'Buildings' },
+    { id: 'assembler',   label: 'Assembler',      group: 'Buildings' },
+    { id: 'generator',   label: 'Generator',      group: 'Buildings' },
+    { id: 'sell_dock',   label: 'Sell Dock',      group: 'Floors' },
+    { id: 'floor_coast', label: 'Coast Floor',    group: 'Floors' },
+    { id: 'floor_mid',   label: 'Mid Floor',      group: 'Floors' },
+    { id: 'floor_center',label: 'Center Floor',   group: 'Floors' },
+    { id: 'iron_ore',    label: 'Iron Ore',       group: 'Ores' },
+    { id: 'copper_ore',  label: 'Copper Ore',     group: 'Ores' },
+    { id: 'silicon_ore', label: 'Silicon Ore',    group: 'Ores' },
+    { id: 'gold_ore',    label: 'Gold Ore',       group: 'Ores' }
+  ];
+
+  const ASSETS = {
+    packs: {
+      workshop: { name: 'Workshop Factory',   file: 'Workshop-Factory-Pixel-Tileset.zip', loaded: false, count: 0 },
+      ores:   { name: 'Pixel Ores Pack',      file: 'pixel-ores-resources-pack.zip',    loaded: false, count: 0 },
+      icons:  { name: 'Game-Icons SVGs',      file: 'icons.zip',                        loaded: false, count: 0 },
+      tiny:   { name: 'Kenney Tiny Factory',  file: 'kenney_tiny-factory.zip',          loaded: false, count: 0 },
+      rts:    { name: 'Kenney Sci-Fi RTS',    file: 'kenney_sci-fi-rts.zip',            loaded: false, count: 0 },
+      ui:     { name: 'Kenney Space UI',      file: 'kenney_ui-pack-space-expansion.zip', loaded: false, count: 0 },
+      inputs: { name: 'Kenney Input Prompts', file: 'kenney_input-prompts_1.5.zip',     loaded: false, count: 0 }
+    },
+    sprites: {},     // slotId -> { img: HTMLImageElement, url: string, name: string }
+    items: {},       // itemKey -> { img: HTMLImageElement, url: string }
+    uiIcons: {},     // 'cat_all', 'cat_logistics', 'cat_production', 'cat_tools', 'tool_upgrade', 'tool_demolish', 'tool_select', 'gen_badge'
+    keycaps: {},     // '1'..'7', 'r', 'u', 'x', 'q' -> url
+    library: {
+      workshop: [],  // { name, url, img }
+      tiny: [],      // { name, url, img }
+      rts: [],       // { name, url, img }
+      ores: []       // { name, url, img }
+    },
+    panelSkinUrl: null,
+    cursorUrl: null,
+    fontLoaded: false,
+    modalTab: 'packs',
+    pickerSlot: 'belt',
+    pickerSource: 'workshop'
+  };
+
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = url;
+    });
+  }
+
+  // Colorize a monochrome SVG string so it renders crisply in both DOM <img> and Canvas drawImage
+  async function loadColorizedSvg(svgText, color) {
+    let colored = svgText;
+    // Game-Icons SVGs ship with an opaque 512x512 black backing plate; remove it first.
+    colored = colored.replace(/<path\s+d="M0 0h512v512H0z"[^>]*><\/path>/i, '');
+    colored = colored.replace(/<path\s+d="M0 0h512v512H0z"[^>]*\/>/i, '');
+    if (/fill="/i.test(colored)) {
+      colored = colored.replace(/fill="(?!none)[^"]*"/gi, `fill="${color}"`);
+    } else {
+      colored = colored.replace(/<svg\b/i, `<svg fill="${color}"`);
+    }
+    const blob = new Blob([colored], { type: 'image/svg+xml' });
+    const url = URL.createObjectURL(blob);
+    const img = await loadImage(url);
+    return { img, url };
+  }
+
+  function setSpriteSlot(slotId, entry) {
+    ASSETS.sprites[slotId] = entry;
+  }
+
+  // Non-square source art (drill press, containers, RTS structures) gets centred on a
+  // transparent square so the canvas never squashes it when drawing a tile.
+  function toSquareEntry(name, url, img) {
+    const w = img.naturalWidth || img.width || 0;
+    const h = img.naturalHeight || img.height || 0;
+    if (!w || !h || w === h) return { name, url, img };
+    const side = Math.max(w, h);
+    const c = document.createElement('canvas');
+    c.width = c.height = side;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(img, Math.floor((side - w) / 2), Math.floor((side - h) / 2));
+    return { name, url: c.toDataURL('image/png'), img: c };
+  }
+
+  async function processZipFile(file) {
+    if (typeof JSZip === 'undefined') {
+      showToast('JSZip not loaded — check internet connection');
+      return;
+    }
+    const zip = await JSZip.loadAsync(file);
+    const entries = Object.values(zip.files).filter(f => !f.dir);
+    const lowerNames = entries.map(f => f.name.toLowerCase());
+
+    let matchedAny = false;
+
+    // 1. pixel-ores-resources-pack.zip
+    if (lowerNames.some(n => n.endsWith('iron-ore.png') || n.endsWith('copper-ore.png'))) {
+      matchedAny = true;
+      let count = 0;
+      for (const f of entries) {
+        const base = f.name.split('/').pop().toLowerCase();
+        if (!base.endsWith('.png')) continue;
+        const blob = await f.async('blob');
+        const url = URL.createObjectURL(blob);
+        const img = await loadImage(url);
+        const item = { name: base, url, img };
+        ASSETS.library.ores.push(item);
+        count++;
+        if (base === 'iron-ore.png') setSpriteSlot('iron_ore', item);
+        if (base === 'copper-ore.png') setSpriteSlot('copper_ore', item);
+        if (base === 'diamond.png') setSpriteSlot('silicon_ore', item);
+        if (base === 'geode-2.png' && !ASSETS.sprites.silicon_ore) setSpriteSlot('silicon_ore', item);
+        if (base === 'gold-ore.png') setSpriteSlot('gold_ore', item);
+      }
+      ASSETS.packs.ores.loaded = true;
+      ASSETS.packs.ores.count = count;
+    }
+
+    // 2. icons.zip (Game-Icons SVGs)
+    if (lowerNames.some(n => n.endsWith('cog.svg') || n.endsWith('metal-bar.svg') || n.endsWith('circuitry.svg'))) {
+      matchedAny = true;
+      let count = 0;
+      for (const f of entries) {
+        const base = f.name.split('/').pop().toLowerCase();
+        if (!base.endsWith('.svg')) continue;
+        const txt = await f.async('string');
+        count++;
+        if (base === 'cog.svg') {
+          ASSETS.uiIcons.cat_all = (await loadColorizedSvg(txt, '#ffd37f')).url;
+          ASSETS.items.steel_gear = await loadColorizedSvg(txt, ITEMS.steel_gear.color);
+        } else if (base === 'truck.svg') {
+          ASSETS.uiIcons.cat_logistics = (await loadColorizedSvg(txt, '#67e8f9')).url;
+        } else if (base === 'anvil.svg') {
+          ASSETS.uiIcons.cat_production = (await loadColorizedSvg(txt, '#fb923c')).url;
+        } else if (base === 'electric.svg') {
+          ASSETS.uiIcons.cat_tools = (await loadColorizedSvg(txt, '#34d399')).url;
+          ASSETS.uiIcons.gen_badge = await loadColorizedSvg(txt, '#ffd37f');
+        } else if (base === 'upgrade.svg') {
+          ASSETS.uiIcons.tool_upgrade = (await loadColorizedSvg(txt, '#ffd37f')).url;
+        } else if (base === 'bulldozer.svg') {
+          ASSETS.uiIcons.tool_demolish = (await loadColorizedSvg(txt, '#ff5c5c')).url;
+        } else if (base === 'magnifying-glass.svg') {
+          ASSETS.uiIcons.tool_select = (await loadColorizedSvg(txt, '#67e8f9')).url;
+        } else if (base === 'metal-bar.svg') {
+          ASSETS.items.iron_plate = await loadColorizedSvg(txt, ITEMS.iron_plate.color);
+        } else if (base === 'wire-coil.svg') {
+          ASSETS.items.copper_wire = await loadColorizedSvg(txt, ITEMS.copper_wire.color);
+        } else if (base === 'circuitry.svg') {
+          ASSETS.items.circuit_board = await loadColorizedSvg(txt, ITEMS.circuit_board.color);
+        } else if (base === 'processor.svg') {
+          ASSETS.items.microchip = await loadColorizedSvg(txt, ITEMS.microchip.color);
+        } else if (base === 'atom.svg') {
+          ASSETS.items.quantum_core = await loadColorizedSvg(txt, ITEMS.quantum_core.color);
+        }
+      }
+      ASSETS.packs.icons.loaded = true;
+      ASSETS.packs.icons.count = count;
+      applyCategoryIcons();
+    }
+
+    // 3. Workshop-Factory-Pixel-Tileset.zip (primary factory/conveyor art)
+    if (lowerNames.some(n => n.endsWith('tiles/4_conveyors/conveyor_h_f0.png') || n.endsWith('workshop-factory-pixel-tileset/index.json'))) {
+      matchedAny = true;
+      let count = 0;
+      const tileEntries = entries.filter(f => {
+        const n = f.name.replace(/\\/g, '/');
+        return /(?:^|\/)tiles\/[^/]+\/[^/]+\.png$/i.test(n);
+      }).sort((a, b) => a.name.localeCompare(b.name));
+
+      const defaults = {
+        'conveyor_h_f0.png': 'belt',
+        'conveyor_corner_se.png': 'splitter',
+        'crate_stack.png': 'silo',
+        'machine_drill_press.png': 'miner',
+        'machine_lathe.png': 'smelter',
+        'machine_mill.png': 'assembler',
+        'generator.png': 'generator',
+        'container_small.png': 'sell_dock',
+        'floor_concrete_2.png': 'floor_coast',
+        'floor_steel_plate_1.png': 'floor_mid',
+        'floor_epoxy_blue.png': 'floor_center'
+      };
+
+      for (const f of tileEntries) {
+        const base = f.name.split('/').pop();
+        const blob = await f.async('blob');
+        const url = URL.createObjectURL(blob);
+        const img = await loadImage(url);
+        const item = toSquareEntry(base, url, img);
+        ASSETS.library.workshop.push(item);
+        count++;
+        const slot = defaults[base.toLowerCase()];
+        if (slot) setSpriteSlot(slot, item);
+      }
+      ASSETS.packs.workshop.loaded = true;
+      ASSETS.packs.workshop.count = count;
+    }
+
+    // 4. kenney_tiny-factory.zip
+    if (lowerNames.some(n => /tiles\/tile_\d+\.png$/i.test(n))) {
+      matchedAny = true;
+      let count = 0;
+      const tileEntries = entries.filter(f => /tiles\/tile_\d+\.png$/i.test(f.name)).sort((a,b) => a.name.localeCompare(b.name));
+      for (const f of tileEntries) {
+        const base = f.name.split('/').pop();
+        const blob = await f.async('blob');
+        const url = URL.createObjectURL(blob);
+        const img = await loadImage(url);
+        const item = { name: base, url, img };
+        ASSETS.library.tiny.push(item);
+        count++;
+        if (base.toLowerCase() === 'tile_0025.png') {
+          setSpriteSlot('belt', item);
+        }
+      }
+      ASSETS.packs.tiny.loaded = true;
+      ASSETS.packs.tiny.count = count;
+    }
+
+    // 4. kenney_sci-fi-rts.zip
+    if (lowerNames.some(n => n.includes('scifistructure_') || n.includes('scifitile_'))) {
+      matchedAny = true;
+      let count = 0;
+      const rtsEntries = entries.filter(f => {
+        const n = f.name.replace(/\\/g, '/');
+        return /PNG\/Default size\/(Structure|Tile|Environment)\/[^/]+\.png$/i.test(n);
+      }).sort((a,b) => a.name.localeCompare(b.name));
+
+      const defaults = {
+        'scifitile_01.png': 'floor_coast',
+        'scifitile_17.png': 'floor_mid',
+        'scifitile_31.png': 'floor_center',
+        'scifistructure_13.png': 'sell_dock',
+        'scifistructure_04.png': 'miner',
+        'scifistructure_07.png': 'smelter',
+        'scifistructure_02.png': 'assembler',
+        'scifistructure_10.png': 'silo',
+        'scifistructure_14.png': 'generator',
+        'scifistructure_06.png': 'splitter'
+      };
+
+      for (const f of rtsEntries) {
+        const base = f.name.split('/').pop();
+        const blob = await f.async('blob');
+        const url = URL.createObjectURL(blob);
+        const img = await loadImage(url);
+        const item = toSquareEntry(base, url, img);
+        ASSETS.library.rts.push(item);
+        count++;
+        const slot = defaults[base.toLowerCase()];
+        if (slot) setSpriteSlot(slot, item);
+      }
+      ASSETS.packs.rts.loaded = true;
+      ASSETS.packs.rts.count = count;
+    }
+
+    // 5. kenney_ui-pack-space-expansion.zip
+    if (lowerNames.some(n => n.includes('kenney future.ttf') || n.includes('panel_glass_notches.png'))) {
+      matchedAny = true;
+      let count = 0;
+      for (const f of entries) {
+        const n = f.name.replace(/\\/g, '/').toLowerCase();
+        if (n.endsWith('font/kenney future.ttf')) {
+          const buf = await f.async('arraybuffer');
+          const ff = new FontFace('KenneyFuture', buf);
+          await ff.load();
+          document.fonts.add(ff);
+          document.documentElement.style.setProperty('--font-display', "'KenneyFuture', var(--font-mono)");
+          ASSETS.fontLoaded = true;
+          count++;
+        } else if (n.endsWith('png/extra/default/panel_glass_notches.png') || (!ASSETS.panelSkinUrl && n.endsWith('png/extra/default/panel_rectangle_screws.png'))) {
+          const blob = await f.async('blob');
+          ASSETS.panelSkinUrl = URL.createObjectURL(blob);
+          applyPanelSkin();
+          count++;
+        } else if (n.endsWith('png/extra/default/crosshair_a.png')) {
+          const blob = await f.async('blob');
+          ASSETS.cursorUrl = URL.createObjectURL(blob);
+          canvas.style.cursor = `url(${ASSETS.cursorUrl}) 15 15, crosshair`;
+          count++;
+        }
+      }
+      ASSETS.packs.ui.loaded = true;
+      ASSETS.packs.ui.count = count;
+    }
+
+    // 6. kenney_input-prompts_1.5.zip
+    if (lowerNames.some(n => /keyboard_[1-7ruxq]\.png$/i.test(n))) {
+      matchedAny = true;
+      let count = 0;
+      const wanted = ['1','2','3','4','5','6','7','r','u','x','q'];
+      for (const k of wanted) {
+        // Prefer Default/keyboard_X.png
+        const match = entries.find(f => new RegExp(`default/keyboard_${k}\\.png$`, 'i').test(f.name.replace(/\\/g,'/')))
+                   || entries.find(f => new RegExp(`keyboard_${k}\\.png$`, 'i').test(f.name.replace(/\\/g,'/')));
+        if (match) {
+          const blob = await match.async('blob');
+          ASSETS.keycaps[k] = URL.createObjectURL(blob);
+          count++;
+        }
+      }
+      ASSETS.packs.inputs.loaded = true;
+      ASSETS.packs.inputs.count = count;
+    }
+
+    if (matchedAny) {
+      const badge = document.getElementById('asset-prompt-badge');
+      if (badge) badge.style.display = 'none';
+      renderDock();
+      renderMarket();
+      if (isAssetModalOpen()) renderAssetModal();
+      showToast(`Loaded assets from ${file.name}!`);
+    } else {
+      showToast(`No recognized pack entries found in ${file.name}`);
+    }
+  }
+
+  async function handleDroppedFiles(fileList) {
+    const files = Array.from(fileList);
+    for (const f of files) {
+      const name = f.name.toLowerCase();
+      if (name.endsWith('.zip')) {
+        try {
+          await processZipFile(f);
+        } catch (err) {
+          console.error(err);
+          showToast(`Error reading ${f.name}`);
+        }
+      } else if (name.endsWith('.ttf')) {
+        const buf = await f.arrayBuffer();
+        const ff = new FontFace('KenneyFuture', buf);
+        await ff.load();
+        document.fonts.add(ff);
+        document.documentElement.style.setProperty('--font-display', "'KenneyFuture', var(--font-mono)");
+        ASSETS.packs.ui.loaded = true;
+        showToast(`Loaded font ${f.name}`);
+      } else if (name.endsWith('.png') || name.endsWith('.svg')) {
+        const url = URL.createObjectURL(f);
+        const img = await loadImage(url);
+        ASSETS.library.rts.push(toSquareEntry(f.name, url, img));
+        showToast(`Added ${f.name} to Sprite Picker`);
+      }
+    }
+    if (isAssetModalOpen()) renderAssetModal();
+  }
+
+  function applyPanelSkin() {
+    if (!ASSETS.panelSkinUrl) return;
+    document.querySelectorAll('.m-panel').forEach(p => {
+      p.classList.add('ui-skinned');
+      p.style.borderImageSource = `url(${ASSETS.panelSkinUrl})`;
+    });
+  }
+
+  function applyCategoryIcons() {
+    const map = {
+      all: ASSETS.uiIcons.cat_all,
+      logistics: ASSETS.uiIcons.cat_logistics,
+      production: ASSETS.uiIcons.cat_production,
+      tools: ASSETS.uiIcons.cat_tools
+    };
+    document.querySelectorAll('.cat-btn').forEach(btn => {
+      const url = map[btn.dataset.cat];
+      if (url) btn.innerHTML = `<img src="${url}" alt="${btn.dataset.cat}">`;
+    });
+  }
+
+  // Default asset set shipped with the game. Loaded straight from ./assets/ so the
+  // page looks correct on first load (no zip dropping required).
+  const LOCAL_ASSET_BASE = './assets/';
+  const LOCAL_SPRITES = {
+    belt: 'buildings/belt.png',
+    splitter: 'buildings/splitter.png',
+    silo: 'buildings/silo.png',
+    miner: 'buildings/miner.png',
+    smelter: 'buildings/smelter.png',
+    assembler: 'buildings/assembler.png',
+    generator: 'buildings/generator.png',
+    sell_dock: 'buildings/sell_dock.png',
+    floor_coast: 'floors/coast.png',
+    floor_mid: 'floors/mid.png',
+    floor_center: 'floors/center.png',
+    iron_ore: 'ores/iron_ore.png',
+    copper_ore: 'ores/copper_ore.png',
+    silicon_ore: 'ores/silicon_ore.png',
+    gold_ore: 'ores/gold_ore.png'
+  };
+  const LOCAL_ITEMS = {
+    iron_plate: 'icons/item_iron_plate.svg',
+    copper_wire: 'icons/item_copper_wire.svg',
+    steel_gear: 'icons/item_steel_gear.svg',
+    circuit_board: 'icons/item_circuit_board.svg',
+    microchip: 'icons/item_microchip.svg',
+    quantum_core: 'icons/item_quantum_core.svg'
+  };
+  const LOCAL_UI_ICONS = {
+    cat_all: 'icons/cat_all.svg',
+    cat_logistics: 'icons/cat_logistics.svg',
+    cat_production: 'icons/cat_production.svg',
+    cat_tools: 'icons/cat_tools.svg',
+    tool_upgrade: 'icons/tool_upgrade.svg',
+    tool_demolish: 'icons/tool_demolish.svg',
+    tool_select: 'icons/tool_select.svg'
+  };
+
+  async function tryLoadLocalAssets() {
+    let loaded = 0;
+
+    for (const [slotId, rel] of Object.entries(LOCAL_SPRITES)) {
+      try {
+        const url = LOCAL_ASSET_BASE + rel;
+        const img = await loadImage(url);
+        const item = { name: rel.split('/').pop(), url, img };
+        setSpriteSlot(slotId, item);
+        if (rel.startsWith('ores/')) ASSETS.library.ores.push(item);
+        else ASSETS.library.workshop.push(item);
+        loaded++;
+      } catch (e) { /* missing optional asset */ }
+    }
+
+    for (const [itemKey, rel] of Object.entries(LOCAL_ITEMS)) {
+      try {
+        const url = LOCAL_ASSET_BASE + rel;
+        const img = await loadImage(url);
+        ASSETS.items[itemKey] = { img, url };
+      } catch (e) { /* missing optional asset */ }
+    }
+
+    for (const [iconKey, rel] of Object.entries(LOCAL_UI_ICONS)) {
+      ASSETS.uiIcons[iconKey] = LOCAL_ASSET_BASE + rel;
+    }
+    try {
+      const genUrl = LOCAL_ASSET_BASE + 'icons/gen_badge.svg';
+      ASSETS.uiIcons.gen_badge = { img: await loadImage(genUrl), url: genUrl };
+    } catch (e) { /* optional */ }
+
+    for (const k of ['1','2','3','4','5','6','7','r','u','x','q']) {
+      ASSETS.keycaps[k] = LOCAL_ASSET_BASE + 'keycaps/' + k + '.png';
+    }
+
+    ASSETS.panelSkinUrl = LOCAL_ASSET_BASE + 'ui/panel.png';
+    ASSETS.cursorUrl = LOCAL_ASSET_BASE + 'ui/crosshair.png';
+    canvas.style.cursor = `url(${ASSETS.cursorUrl}) 15 15, crosshair`;
+    applyPanelSkin();
+    applyCategoryIcons();
+
+    // Mark the packs that supplied the shipped assets as loaded.
+    ASSETS.packs.workshop.loaded = true;
+    ASSETS.packs.workshop.count = 11;
+    ASSETS.packs.ores.loaded = true;
+    ASSETS.packs.ores.count = 4;
+    ASSETS.packs.icons.loaded = true;
+    ASSETS.packs.icons.count = 12;
+    ASSETS.packs.ui.loaded = true;
+    ASSETS.packs.ui.count = 3;
+    ASSETS.packs.inputs.loaded = true;
+    ASSETS.packs.inputs.count = 11;
+
+    if (loaded) {
+      const badge = document.getElementById('asset-prompt-badge');
+      if (badge) badge.style.display = 'none';
+      renderDock();
+      renderMarket();
+    }
+  }
+
+  // =========================================================================
+  // 3. GAME STATE & MAP SETUP (100% PRESERVED)
+  // =========================================================================
+  let state = {};
+  let grid = [];
+  let popups = [];
+  let sparks = [];
+
+  function initGame() {
+    const seed = (Math.random()*4294967296)>>>0; rng = mulberry32(seed);
+    state = {
+      seed, countdown: 3, rivalName: pickName(), rivalPending: null, stats: newStats(), clutch: false, lastTick: 0,
+      cash: 150,
+      round: 1,
+      roundTime: ROUND_DURATION,
+      totalTime: 0,
+      simSpeed: 1,
+      paused: false,
+      gameOver: false,
+
+      // Round revenue tracking
+      playerRoundRev: 0,
+      rivalRoundRev: 0,
+      rivalExport: 'iron_plate',
+      rivalShiftTimer: 22,
+      revHistory: [],
+
+      // Power & Overclock
+      overclock: 1.0,
+      basePowerCap: 50,
+      gridStress: 0,
+      brownoutTimer: 0,
+      powerDemand: 0,
+      powerCap: 50,
+
+      // Perks & Zones
+      beltSpeedPerk: 1.0,
+      midUnlocked: false,
+      centerUnlocked: false,
+      ruinsSpawned: false,
+
+      // Market
+      marketV: {},
+      marketP: {},
+      marketMult: {},
+      playerSoldSec: {},
+      surgeItem: null,
+      marketAccum: 0,
+
+      // UI / Tools
+      activeTool: 'belt',
+      activeCat: 'all',
+      buildDir: 2, // default facing left toward sell dock
+      selectedTile: null,
+      hoverTile: null,
+      isDragging: false,
+      lastDragTile: null
+    };
+
+    SELLABLE_KEYS.forEach(k => {
+      const n = ACTIVE_PLAYERS_BY_ROUND[0];
+      state.marketV[k] = n * ITEMS[k].B;
+      state.marketP[k] = ITEMS[k].base;
+      state.marketMult[k] = 1.0;
+      state.playerSoldSec[k] = 0;
+    });
+
+    popups = [];
+    sparks = [];
+    state.stats.startMult = { ...state.marketMult };
+    buildMap();
+    setupStarterLine();
+    closeModal();
+    closeInspector();
+    renderDock();
+    renderMarket();
+    updateHUD();
+  }
+
+  function buildMap() {
+    grid = [];
+    for (let y = 0; y < GRID_H; y++) {
+      const row = [];
+      for (let x = 0; x < GRID_W; x++) {
+        let zone = 'coast';
+        if (x >= 9 && x <= 15) zone = 'mid';
+        else if (x >= 16) zone = 'center';
+
+        row.push({
+          x, y,
+          zone,
+          isSellDock: x === 0,
+          ore: null,
+          b: null
+        });
+      }
+      grid.push(row);
+    }
+
+    const placePatch = (coords, oreType) => {
+      coords.forEach(([x, y]) => {
+        if (grid[y] && grid[y][x] && !grid[y][x].isSellDock) {
+          grid[y][x].ore = oreType;
+        }
+      });
+    };
+
+    // Coastal Zone (cols 1..8): Iron & Copper
+    placePatch([[3,5],[4,5],[3,6],[4,6],[6,2],[7,2],[6,3]], 'iron_ore');
+    placePatch([[3,9],[4,9],[3,10],[4,10],[6,11],[7,11],[7,10]], 'copper_ore');
+
+    // Mid-Island Zone (cols 9..15): Silicon + extra Iron/Copper
+    placePatch([[11,3],[12,3],[11,4],[12,4],[13,9],[14,9],[13,10]], 'silicon_ore');
+    placePatch([[10,7],[11,7]], 'iron_ore');
+    placePatch([[10,11],[11,11]], 'copper_ore');
+
+    // Center Zone (cols 16..21): Gold + Silicon
+    placePatch([[18,4],[19,4],[18,5],[19,5],[18,9],[19,9],[19,10]], 'gold_ore');
+    placePatch([[17,7],[18,7]], 'silicon_ore');
+  }
+
+  function createBuilding(type, dir, opts = {}) {
+    return {
+      type,
+      dir,
+      tier: opts.tier || 1,
+      item: null,
+      progress: 0,
+      inputs: {},
+      recipe: opts.recipe || 'steel_gear',
+      splitIdx: 0,
+      storage: [],
+      siloMode: 'HOLD'
+    };
+  }
+
+  function setupStarterLine() {
+    grid[5][3].b = createBuilding('miner', 2);
+    grid[5][2].b = createBuilding('smelter', 2);
+    grid[5][1].b = createBuilding('belt', 2);
+  }
+
+  function spawnBankruptRuins() {
+    if (state.ruinsSpawned || state.midUnlocked) return;
+    state.ruinsSpawned = true;
+    if (!grid[3][11].b) grid[3][11].b = createBuilding('miner', 2, { tier: 2 });
+    if (!grid[3][10].b) grid[3][10].b = createBuilding('belt', 2);
+    if (!grid[7][10].b) grid[7][10].b = createBuilding('miner', 2);
+    if (!grid[7][9].b)  grid[7][9].b  = createBuilding('smelter', 2);
+    showToast('ROUND 2: Mid-Island is now BANKRUPT RUINS (50% off + salvageable machines!)');
+  }
+
+  // =========================================================================
+  // 4. EXACT ECONOMY & SCALING HELPERS
+  // =========================================================================
+  function countBuilding(type) {
+    let c = 0;
+    for (let y = 0; y < GRID_H; y++) {
+      for (let x = 0; x < GRID_W; x++) {
+        if (grid[y][x].b && grid[y][x].b.type === type) c++;
+      }
+    }
+    return c;
+  }
+
+  function getBuildCost(type) {
+    const def = BUILDINGS[type];
+    const k = countBuilding(type);
+    return Math.round(def.C0 * Math.pow(1 + def.r, k));
+  }
+
+  function getUpgradeCost(b) {
+    const def = BUILDINGS[b.type];
+    if (!def.upgradeable || b.tier >= 3) return null;
+    return Math.round(def.C0 * TIER_UPGRADE_MULT[b.tier + 1]);
+  }
+
+  function getZoneCost(zone) {
+    if (zone === 'mid') return state.round >= 2 ? 175 : 350;
+    if (zone === 'center') return 1200;
+    return 0;
+  }
+
+  function isTileUnlocked(tile) {
+    if (tile.zone === 'coast') return true;
+    if (tile.zone === 'mid') return state.midUnlocked;
+    if (tile.zone === 'center') return state.centerUnlocked;
+    return false;
+  }
+
+  function getCoastalYield() {
+    if (state.totalTime < 360) return 1.0;
+    return Math.max(0.25, 1 - 0.75 * Math.max(0, state.totalTime - 360) / 240);
+  }
+
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  // =========================================================================
+  // 5. SIMULATION LOOP (MACHINES, BELTS, POWER, MARKET, AI RIVAL)
+  // =========================================================================
+  function stepSimulation(dt) {
+    if (state.paused || state.gameOver) return;
+    if (state.countdown > 0) {
+      state.countdown -= dt;
+      if (state.countdown <= 0) { state.countdown = 0; announceRound(); }
+      return;
+    }
+
+    state.totalTime += dt;
+    state.roundTime -= dt;
+
+    // 1. Power Grid & Overclock Brownout
+    let baseDemand = 0;
+    let genCount = 0;
+    for (let y = 0; y < GRID_H; y++) {
+      for (let x = 0; x < GRID_W; x++) {
+        const b = grid[y][x].b;
+        if (!b) continue;
+        if (b.type === 'generator') genCount++;
+        else if (BUILDINGS[b.type].power > 0) {
+          baseDemand += BUILDINGS[b.type].power * TIER_POWER[b.tier];
+        }
+      }
+    }
+
+    state.powerCap = state.basePowerCap + genCount * 50;
+    state.powerDemand = baseDemand * Math.pow(state.overclock, 1.8);
+    const loadRatio = state.powerCap > 0 ? state.powerDemand / state.powerCap : 0;
+
+    if (state.brownoutTimer > 0) {
+      state.brownoutTimer -= dt;
+      if (state.brownoutTimer <= 0) {
+        state.brownoutTimer = 0;
+        state.gridStress = 0;
+        showToast('POWER RESTORED — MACHINES ONLINE');
+      }
+    } else {
+      if (loadRatio <= 1.0) {
+        state.gridStress = Math.max(0, state.gridStress - 15 * dt);
+      } else {
+        const gain = (40 * Math.pow(loadRatio - 1.0, 1.5) + 5) * dt;
+        state.gridStress = Math.min(100, state.gridStress + gain);
+        if (state.gridStress >= 100) {
+          state.brownoutTimer = 10.0;
+          state.overclock = 1.0;
+          updateOverclockButtons();
+          state.stats.brown++;
+          showToast('BROWNOUT! Grid overloaded — 10s shutdown!');
+        }
+      }
+    }
+
+    const effSpeed = state.brownoutTimer > 0 ? 0 : state.overclock;
+    const coastalYield = getCoastalYield();
+
+    // 2. Step Buildings
+    if (effSpeed > 0) {
+      for (let y = 0; y < GRID_H; y++) {
+        for (let x = 0; x < GRID_W; x++) {
+          const tile = grid[y][x];
+          const b = tile.b;
+          if (!b || !isTileUnlocked(tile)) continue;
+
+          if (b.type === 'miner' && tile.ore && !((tile.ore === 'silicon_ore' && state.round < 3) || (tile.ore === 'gold_ore' && state.round < 4))) {
+            const yieldMult = (tile.zone === 'coast' && (tile.ore === 'iron_ore' || tile.ore === 'copper_ore')) ? coastalYield : 1.0;
+            const rate = BUILDINGS.miner.speed * TIER_SPEED[b.tier] * effSpeed * yieldMult;
+            b.progress += rate * dt;
+            if (b.progress >= 1.0) {
+              if (tryPushItem(x, y, b.dir, tile.ore)) {
+                b.progress -= 1.0;
+              } else {
+                b.progress = 1.0;
+              }
+            }
+          } else if (b.type === 'smelter') {
+            const hasIron = (b.inputs.iron_ore || 0) >= 1;
+            const hasCopper = (b.inputs.copper_ore || 0) >= 1;
+            const outItem = hasIron ? 'iron_plate' : (hasCopper ? 'copper_wire' : null);
+            if (outItem) {
+              const rate = BUILDINGS.smelter.speed * TIER_SPEED[b.tier] * effSpeed;
+              b.progress += rate * dt;
+              if (b.progress >= 1.0) {
+                if (tryPushItem(x, y, b.dir, outItem)) {
+                  const inKey = hasIron ? 'iron_ore' : 'copper_ore';
+                  b.inputs[inKey]--;
+                  b.progress -= 1.0;
+                } else {
+                  b.progress = 1.0;
+                }
+              }
+            } else {
+              b.progress = 0;
+            }
+          } else if (b.type === 'assembler') {
+            const rec = ITEMS[b.recipe];
+            let canCraft = true;
+            for (const [reqItem, qty] of Object.entries(rec.inputs)) {
+              if ((b.inputs[reqItem] || 0) < qty) { canCraft = false; break; }
+            }
+            if (canCraft) {
+              const rate = BUILDINGS.assembler.speed * TIER_SPEED[b.tier] * effSpeed;
+              b.progress += rate * dt;
+              if (b.progress >= 1.0) {
+                if (tryPushItem(x, y, b.dir, b.recipe)) {
+                  for (const [reqItem, qty] of Object.entries(rec.inputs)) {
+                    b.inputs[reqItem] -= qty;
+                  }
+                  b.progress -= 1.0;
+                } else {
+                  b.progress = 1.0;
+                }
+              }
+            } else {
+              b.progress = 0;
+            }
+          } else if (b.type === 'belt') {
+            if (b.item) {
+              const rate = BUILDINGS.belt.speed * TIER_SPEED[b.tier] * beltMult() * effSpeed;
+              b.progress += rate * dt;
+              if (b.progress >= 1.0) {
+                if (tryPushItem(x, y, b.dir, b.item)) {
+                  b.item = null;
+                  b.progress = 0;
+                } else {
+                  b.progress = 1.0;
+                }
+              }
+            }
+          } else if (b.type === 'splitter') {
+            if (b.item) {
+              const rate = BUILDINGS.splitter.speed * beltMult() * effSpeed;
+              b.progress += rate * dt;
+              if (b.progress >= 1.0) {
+                const offsets = [0, 3, 1];
+                let pushed = false;
+                for (let tries = 0; tries < 3; tries++) {
+                  const d = (b.dir + offsets[(b.splitIdx + tries) % 3]) % 4;
+                  if (tryPushItem(x, y, d, b.item)) {
+                    b.splitIdx = (b.splitIdx + tries + 1) % 3;
+                    b.item = null;
+                    b.progress = 0;
+                    pushed = true;
+                    break;
+                  }
+                }
+                if (!pushed) b.progress = 1.0;
+              }
+            }
+          } else if (b.type === 'silo') {
+            if (b.siloMode === 'RELEASE' && b.storage.length > 0) {
+              const rate = BUILDINGS.silo.speed * beltMult() * effSpeed;
+              b.progress += rate * dt;
+              if (b.progress >= 1.0) {
+                const itemToSend = b.storage[0];
+                if (tryPushItem(x, y, b.dir, itemToSend)) {
+                  b.storage.shift();
+                  b.progress = 0;
+                } else {
+                  b.progress = 1.0;
+                }
+              }
+            }
+          }
+
+          if (state.overclock > 1.0 && BUILDINGS[b.type].power > 0 && Math.random() < (state.overclock - 1) * 0.12) {
+            sparks.push({ x: x + 0.5 + (Math.random()-0.5)*0.6, y: y + 0.5 + (Math.random()-0.5)*0.6, life: 0.35 });
+          }
+        }
+      }
+    }
+
+    // 3. AI Rival Revenue Pacing & Export Shifting
+    const targetTotal = RIVAL_TARGETS[state.round - 1];
+    const progressInRound = 1 - Math.max(0, state.roundTime) / ROUND_DURATION;
+    const ramp = 0.65 + 0.7 * progressInRound;
+    const rivalBaseRate = (targetTotal / ROUND_DURATION) * ramp;
+    const rivalMult = Math.min(2.2, (state.marketP[state.rivalExport] || 1) / ITEMS[state.rivalExport].base);
+    const rivalEarned = rivalBaseRate * (0.55 + 0.45 * rivalMult) * dt;
+    state.rivalRoundRev += rivalEarned;
+
+    state.rivalShiftTimer -= dt;
+    if (state.rivalPending) {
+      state.rivalPending.t -= dt;
+      if (state.rivalPending.t <= 0) {
+        state.rivalExport = state.rivalPending.item;
+        state.stats.switches.push({ at: state.roundTime, item: state.rivalExport });
+        state.rivalPending = null;
+        showToast(`${state.rivalName} switched to ${ITEMS[state.rivalExport].name}!`);
+      }
+    } else if (state.rivalShiftTimer <= 0) {
+      state.rivalShiftTimer = 22 + rng() * 12;
+      const pool = state.round === 1 ? ['iron_plate', 'copper_wire']
+                 : state.round === 2 ? ['steel_gear', 'circuit_board', 'iron_plate']
+                 : state.round === 3 ? ['circuit_board', 'microchip', 'steel_gear']
+                 : ['microchip', 'quantum_core', 'circuit_board'];
+      let best = null, bs = -1;
+      pool.forEach(k => { if (k === state.rivalExport) return; const sc = state.marketP[k] * (0.8 + 0.4 * rng()); if (sc > bs) { bs = sc; best = k; } });
+      if (best) {
+        state.rivalPending = { item: best, t: 3 };
+        showToast(`${state.rivalName} is retooling to ${ITEMS[best].name} in 3s`);
+      }
+    }
+
+    // 4. Dynamic Market Tick (every 1.0s)
+    state.marketAccum += dt;
+    if (state.marketAccum >= 1.0) {
+      state.marketAccum -= 1.0;
+      stepMarket1Sec();
+    }
+
+    // 5. Update Popups & Sparks
+    for (let i = popups.length - 1; i >= 0; i--) {
+      popups[i].y -= 0.7 * dt;
+      popups[i].life -= dt;
+      if (popups[i].life <= 0) popups.splice(i, 1);
+    }
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      sparks[i].life -= dt;
+      if (sparks[i].life <= 0) sparks.splice(i, 1);
+    }
+
+    // 6. Check End of 2-Minute Round
+    if (state.roundTime <= 0) {
+      state.roundTime = 0;
+      resolveRound();
+    }
+  }
+
+  function tryPushItem(x, y, dir, itemKey) {
+    const nx = x + DX[dir];
+    const ny = y + DY[dir];
+    if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H) return false;
+    const target = grid[ny][nx];
+
+    if (target.isSellDock) {
+      if (ITEMS[itemKey]) {
+        const price = state.marketP[itemKey];
+        state.cash += price;
+        state.playerRoundRev += price;
+        state.playerSoldSec[itemKey] = (state.playerSoldSec[itemKey] || 0) + 1;
+        const ss = state.stats.sold[itemKey] || (state.stats.sold[itemKey] = { n: 0, rev: 0 });
+        ss.n++; ss.rev += price;
+        state.revHistory.push({ t: state.totalTime, amt: price });
+        popups.push({
+          x: nx + 0.5,
+          y: ny + 0.4,
+          text: `+$${price >= 10 ? Math.round(price) : price.toFixed(1)}`,
+          color: state.surgeItem === itemKey ? '#ffd37f' : '#6ee7b7',
+          life: 0.95
+        });
+        return true;
+      }
+      return false;
+    }
+
+    if (!target.b || !isTileUnlocked(target)) return false;
+    const tb = target.b;
+
+    if (tb.type === 'belt' || tb.type === 'splitter') {
+      if (!tb.item) {
+        tb.item = itemKey;
+        tb.progress = 0;
+        return true;
+      }
+      return false;
+    }
+
+    if (tb.type === 'silo') {
+      if (tb.storage.length < 40) {
+        tb.storage.push(itemKey);
+        return true;
+      }
+      return false;
+    }
+
+    if (tb.type === 'smelter') {
+      if (itemKey === 'iron_ore' || itemKey === 'copper_ore') {
+        const cur = tb.inputs[itemKey] || 0;
+        if (cur < 4) {
+          tb.inputs[itemKey] = cur + 1;
+          return true;
+        }
+      }
+      return false;
+    }
+
+    if (tb.type === 'assembler') {
+      const rec = ITEMS[tb.recipe];
+      if (rec.inputs[itemKey]) {
+        const cur = tb.inputs[itemKey] || 0;
+        if (cur < 6) {
+          tb.inputs[itemKey] = cur + 1;
+          return true;
+        }
+      }
+      return false;
+    }
+
+    return false;
+  }
+
+  function stepMarket1Sec() {
+    const N = ACTIVE_PLAYERS_BY_ROUND[state.round - 1];
+    SELLABLE_KEYS.forEach(k => {
+      const item = ITEMS[k];
+      const lobbyNoise = (0.78 + rng() * 0.44);
+      let lobbySold = Math.max(0, N - 2) * item.B * lobbyNoise;
+      const rivalSold = (state.rivalExport === k) ? item.B * 1.9 : item.B * 0.3;
+      const playerSold = state.playerSoldSec[k] || 0;
+      const totalSold = lobbySold + rivalSold + playerSold;
+
+      // Exact EMA formula: V_i(t) = V_i(t-1)*0.93 + Sold_i(t)*0.07
+      state.marketV[k] = state.marketV[k] * 0.93 + totalSold * 0.07;
+      const S = state.marketV[k] / (N * item.B);
+      const mult = clamp(1.5 / (0.5 + S), 0.35, 1.80);
+      const surge = (state.surgeItem === k) ? 3.5 : 1.0;
+
+      state.marketMult[k] = mult;
+      state.marketP[k] = item.base * surge * mult;
+      state.playerSoldSec[k] = 0;
+    });
+
+    const cutoff = state.totalTime - 5;
+    while (state.revHistory.length && state.revHistory[0].t < cutoff) {
+      state.revHistory.shift();
+    }
+
+    renderMarket();
+  }
+
+  // =========================================================================
+  // 6. ROUND RESOLUTION, PERKS & SUDDEN DEATH AUTOPSY
+  // =========================================================================
+  function resolveRound() {
+    state.paused = true;
+    const won = state.playerRoundRev >= state.rivalRoundRev;
+    const diff = Math.round(Math.abs(state.playerRoundRev - state.rivalRoundRev));
+
+    if (!won) {
+      state.gameOver = true;
+      const r = state.round;
+      const lo = SURVIVORS[r - 1] + 1, hi = ACTIVE_PLAYERS_BY_ROUND[r - 1];
+      const place = lo === hi ? ord(lo) : `${ord(lo)}–${ord(hi)}`;
+      const clock = t => { const e = r * ROUND_DURATION - t; return Math.floor(e / 60) + ':' + String(Math.floor(e % 60)).padStart(2, '0'); };
+      const sw = state.stats.switches.slice(-1)[0];
+      const line1 = `Lost by $${diff.toLocaleString()} to ${state.rivalName}. ` + (sw
+        ? `They switched to ${ITEMS[sw.item].name} at ${clock(sw.at)}.`
+        : `They held ${ITEMS[state.rivalExport].name} all round.`);
+      const top = Object.entries(state.stats.sold).sort((a, b) => b[1].rev - a[1].rev)[0];
+      let tip;
+      if (state.stats.brown) tip = `A brownout froze your factory for ${state.stats.brown * 10}s. Drop Overclock once Grid Stress passes 70%.`;
+      else if (!top) tip = 'You sold nothing. Keep miner → smelter → belt connected to the SELL dock.';
+      else {
+        const k = top[0], d = Math.round((state.marketMult[k] / state.stats.startMult[k] - 1) * 100);
+        if (d <= -15) tip = `Your ${ITEMS[k].name} price fell ${Math.abs(d)}% as the lobby flooded it. Pivot recipes sooner.`;
+        else if (ITEMS[k].tier === 1 && r >= 2) tip = 'You only sold Tier 1 goods. Assemblers make Gear and Circuits worth 3–6x.';
+        else tip = 'Overclock earlier and stockpile silos for a last-20s dump.';
+      }
+      const best = saveBest(r);
+      sfx(180, .4);
+      showModal(`
+        <div class="modal-title" style="color:var(--danger);">ELIMINATED — ROUND ${r}</div>
+        <div style="font-size:13px;">Placed <strong style="color:var(--accent);">${place}</strong> of 32 · Best run: <b>${best > 5 ? 'CHAMPION' : 'Round ' + best}</b></div>
+        <div class="autopsy-box"><div>${line1}</div><div style="margin-top:5px;color:#fff;">${tip}</div></div>
+        <button class="play-again-btn" id="btn-restart">PLAY AGAIN ▶ (Enter)</button>
+      `);
+      document.getElementById('btn-restart').onclick = () => initGame();
+      return;
+    }
+
+    if (state.round >= 5) {
+      state.gameOver = true; saveBest(6); sfx(990, .4);
+      showModal(`
+        <div class="modal-title" style="color:var(--success);">🏆 CHAMPION OF THE ISLAND!</div>
+        <div style="font-size:13px;line-height:1.5;margin-bottom:14px;">
+          You outprofited all 31 rival factories across 5 Sudden Death rounds!<br/>
+          Final Round Revenue: <strong style="color:var(--accent);">$${Math.round(state.playerRoundRev).toLocaleString()}</strong> (Beat rival by +$${diff.toLocaleString()}).
+        </div>
+        <button class="play-again-btn" id="btn-restart">PLAY AGAIN</button>
+      `);
+      document.getElementById('btn-restart').onclick = () => initGame();
+      return;
+    }
+
+    const salvageCash = Math.round(200 * Math.pow(2.2, state.round - 1));
+    showModal(`
+      <div class="modal-title" style="color:var(--success);">ROUND ${state.round} SURVIVED! (+$${diff.toLocaleString()})</div>
+      <div style="font-size:12px;color:var(--text-dim);">
+        ${ACTIVE_PLAYERS_BY_ROUND[state.round]} factories remain. Choose a <b>Hostile Takeover Perk</b> for Round ${state.round + 1}:
+      </div>
+      <div class="perk-grid">
+        <div class="perk-card" id="perk-belt">
+          <div class="perk-title">+25% BELT SPEED</div>
+          <div class="perk-desc">All conveyors, splitters, and silos move items 25% faster permanently.</div>
+        </div>
+        <div class="perk-card" id="perk-power">
+          <div class="perk-title">+75 kW FREE POWER</div>
+          <div class="perk-desc">Expand base grid capacity by +75 kW for safer 2.0x Overclock bursts.</div>
+        </div>
+        <div class="perk-card" id="perk-cash">
+          <div class="perk-title">+$${salvageCash.toLocaleString()} SALVAGE</div>
+          <div class="perk-desc">Liquidate your defeated rival's machinery for instant expansion cash.</div>
+        </div>
+      </div>
+    `);
+
+    const advance = () => {
+      state.round++;
+      state.roundTime = ROUND_DURATION;
+      state.playerRoundRev = 0;
+      state.rivalRoundRev = 0;
+      state.paused = false;
+      state.stats = newStats(); state.stats.startMult = { ...state.marketMult };
+      state.rivalName = pickName(); state.rivalPending = null;
+
+      if (state.round === 2) spawnBankruptRuins();
+
+      if (state.round === 3) {
+        state.surgeItem = 'microchip';
+        showToast(`SURGE CONTRACT: ${ITEMS[state.surgeItem].name.toUpperCase()} 3.5x VALUE!`);
+      } else if (state.round === 5) {
+        state.surgeItem = 'quantum_core';
+        showToast(`FINAL SURGE: ${ITEMS[state.surgeItem].name.toUpperCase()} 3.5x VALUE!`);
+      } else {
+        state.surgeItem = null;
+      }
+
+      closeModal();
+      renderMarket();
+      renderDock();
+      updateHUD();
+      announceRound();
+    };
+
+    document.getElementById('perk-belt').onclick = () => { state.beltSpeedPerk *= 1.25; advance(); };
+    document.getElementById('perk-power').onclick = () => { state.basePowerCap += 75; advance(); };
+    document.getElementById('perk-cash').onclick = () => { state.cash += salvageCash; advance(); };
+  }
+
+  // =========================================================================
+  // 7. CANVAS RENDERING (SPRITES + UPGRADED PROCEDURAL FALLBACKS)
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let tileSize = 40;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const availW = canvas.width - 40;
+    const availH = canvas.height - 170;
+    tileSize = Math.max(24, Math.floor(Math.min(availW / GRID_W, availH / GRID_H)));
+    offsetX = Math.floor((canvas.width - GRID_W * tileSize) / 2);
+    offsetY = Math.floor((canvas.height - GRID_H * tileSize) / 2) + 18;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function render() {
+    const now = performance.now();
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#0e1117';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Draw Grid Tiles
+    for (let y = 0; y < GRID_H; y++) {
+      for (let x = 0; x < GRID_W; x++) {
+        const tile = grid[y][x];
+        const px = offsetX + x * tileSize;
+        const py = offsetY + y * tileSize;
+        const unlocked = isTileUnlocked(tile);
+
+        // Floor Sprite or Procedural Floor
+        const floorKey = tile.zone === 'coast' ? 'floor_coast' : tile.zone === 'mid' ? 'floor_mid' : 'floor_center';
+        const floorSprite = ASSETS.sprites[floorKey];
+
+        if (floorSprite && !tile.isSellDock) {
+          ctx.save();
+          ctx.globalAlpha = unlocked ? 0.85 : 0.32;
+          ctx.drawImage(floorSprite.img, px, py, tileSize, tileSize);
+          ctx.restore();
+        } else {
+          if (tile.isSellDock) {
+            ctx.fillStyle = '#18242e';
+          } else if (tile.zone === 'coast') {
+            ctx.fillStyle = (x + y) % 2 === 0 ? '#1c222b' : '#191f28';
+          } else if (tile.zone === 'mid') {
+            ctx.fillStyle = unlocked ? ((x + y) % 2 === 0 ? '#1f242d' : '#1b2029') : '#12151c';
+          } else {
+            ctx.fillStyle = unlocked ? ((x + y) % 2 === 0 ? '#24232c' : '#201f28') : '#101218';
+          }
+          ctx.fillRect(px, py, tileSize, tileSize);
+        }
+
+        // Subtle grid border
+        ctx.strokeStyle = unlocked ? 'rgba(40,47,60,0.65)' : '#1c202a';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(px + 0.5, py + 0.5, tileSize - 1, tileSize - 1);
+
+        // Sell Dock
+        if (tile.isSellDock) {
+          if (ASSETS.sprites.sell_dock) {
+            ctx.drawImage(ASSETS.sprites.sell_dock.img, px + 2, py + 2, tileSize - 4, tileSize - 4);
+          } else {
+            ctx.fillStyle = 'rgba(255, 211, 127, 0.14)';
+            ctx.fillRect(px + 2, py + 2, tileSize - 4, tileSize - 4);
+          }
+          ctx.strokeStyle = '#ffd37f';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(px + 2, py + 2, tileSize - 4, tileSize - 4);
+          if (y === Math.floor(GRID_H / 2)) {
+            ctx.fillStyle = '#ffd37f';
+            ctx.font = `bold ${Math.max(9, tileSize * 0.28)}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText('SELL', px + tileSize / 2, py + tileSize * 0.6);
+          }
+        }
+
+        // Ore Patch (Pixel-Art Sprite or Procedural Crystals)
+        if (tile.ore) {
+          const oreSprite = ASSETS.sprites[tile.ore];
+          if (oreSprite) {
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.globalAlpha = unlocked ? 1.0 : 0.35;
+            const pad = Math.floor(tileSize * 0.12);
+            ctx.drawImage(oreSprite.img, px + pad, py + pad, tileSize - pad * 2, tileSize - pad * 2);
+            ctx.restore();
+          } else {
+            const oreCol = ORES[tile.ore].color;
+            ctx.fillStyle = unlocked ? oreCol : 'rgba(120,130,145,0.35)';
+            const r = tileSize * 0.16;
+            ctx.fillRect(px + tileSize * 0.22, py + tileSize * 0.22, r, r);
+            ctx.fillRect(px + tileSize * 0.58, py + tileSize * 0.30, r * 1.1, r * 1.1);
+            ctx.fillRect(px + tileSize * 0.36, py + tileSize * 0.60, r * 1.2, r * 0.9);
+          }
+        }
+
+        // Building
+        if (tile.b) {
+          drawBuilding(px, py, tile.b, unlocked, now);
+        }
+
+        // Selected highlight
+        if (state.selectedTile && state.selectedTile.x === x && state.selectedTile.y === y) {
+          ctx.strokeStyle = '#ffd37f';
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(px + 1, py + 1, tileSize - 2, tileSize - 2);
+        }
+      }
+    }
+
+    // Zone Divider Lines & Unlock Labels
+    drawZoneOverlay('mid', 9, 15, state.midUnlocked);
+    drawZoneOverlay('center', 16, 21, state.centerUnlocked);
+
+    // Ghost Preview on Hover
+    if (state.hoverTile && !state.paused) {
+      const { x, y } = state.hoverTile;
+      const tile = grid[y][x];
+      const px = offsetX + x * tileSize;
+      const py = offsetY + y * tileSize;
+      if (BUILDINGS[state.activeTool] && isTileUnlocked(tile) && !tile.isSellDock) {
+        const valid = !tile.b && (state.activeTool !== 'miner' || tile.ore);
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        drawBuilding(px, py, createBuilding(state.activeTool, state.buildDir), true, now);
+        ctx.strokeStyle = valid ? '#6ee7b7' : '#ff5c5c';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(px + 1, py + 1, tileSize - 2, tileSize - 2);
+        ctx.restore();
+      } else if (state.activeTool === 'demolish' && tile.b) {
+        ctx.fillStyle = 'rgba(255, 92, 92, 0.35)';
+        ctx.fillRect(px, py, tileSize, tileSize);
+      } else if (state.activeTool === 'upgrade' && tile.b && BUILDINGS[tile.b.type].upgradeable) {
+        ctx.strokeStyle = '#ffd37f';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(px + 2, py + 2, tileSize - 4, tileSize - 4);
+      }
+    }
+
+    // Sparks
+    ctx.fillStyle = '#ffd37f';
+    sparks.forEach(s => {
+      ctx.globalAlpha = Math.max(0, s.life * 2.5);
+      ctx.fillRect(offsetX + s.x * tileSize - 2, offsetY + s.y * tileSize - 2, 4, 4);
+    });
+    ctx.globalAlpha = 1;
+
+    // Floating +$ Popups
+    ctx.font = `bold ${Math.max(11, tileSize * 0.34)}px monospace`;
+    ctx.textAlign = 'center';
+    popups.forEach(p => {
+      ctx.globalAlpha = Math.min(1, p.life * 1.5);
+      ctx.fillStyle = '#000';
+      ctx.fillText(p.text, offsetX + p.x * tileSize + 1, offsetY + p.y * tileSize + 1);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, offsetX + p.x * tileSize, offsetY + p.y * tileSize);
+    });
+    ctx.globalAlpha = 1;
+
+    // Brownout red flicker overlay
+    if (state.brownoutTimer > 0) {
+      const alpha = 0.10 + 0.08 * Math.sin(now * 0.015);
+      ctx.fillStyle = `rgba(220, 38, 38, ${alpha})`;
+      ctx.fillRect(offsetX, offsetY, GRID_W * tileSize, GRID_H * tileSize);
+    }
+  }
+
+  function drawZoneOverlay(zone, cStart, cEnd, unlocked) {
+    const x1 = offsetX + cStart * tileSize;
+    const w = (cEnd - cStart + 1) * tileSize;
+    const h = GRID_H * tileSize;
+
+    ctx.strokeStyle = unlocked ? 'rgba(255, 211, 127, 0.25)' : 'rgba(255, 211, 127, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x1, offsetY);
+    ctx.lineTo(x1, offsetY + h);
+    ctx.stroke();
+
+    if (!unlocked) {
+      ctx.fillStyle = 'rgba(10, 12, 18, 0.52)';
+      ctx.fillRect(x1, offsetY, w, h);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffd37f';
+      ctx.font = 'bold 13px monospace';
+      const title = zone === 'mid'
+        ? (state.round >= 2 ? 'BANKRUPT RUINS (50% OFF)' : 'MID-ISLAND (SILICON)')
+        : 'CENTER ZONE (GOLD)';
+      ctx.fillText(title, x1 + w / 2, offsetY + h / 2 - 8);
+
+      ctx.font = 'bold 12px monospace';
+      if ((zone === 'center' && state.round < 4) || (zone === 'mid' && state.round < 2)) {
+        ctx.fillStyle = '#9ca3af';
+        ctx.fillText(zone === 'mid' ? 'UNLOCKS ROUND 2' : 'UNLOCKS ROUND 4', x1 + w / 2, offsetY + h / 2 + 12);
+      } else {
+        ctx.fillStyle = '#6ee7b7';
+        ctx.fillText(`CLICK TO BUY: $${getZoneCost(zone)}`, x1 + w / 2, offsetY + h / 2 + 12);
+      }
+    }
+  }
+
+  function drawBuilding(px, py, b, unlocked, now) {
+    const pad = 3;
+    const s = tileSize - pad * 2;
+    const cx = px + tileSize / 2;
+    const cy = py + tileSize / 2;
+    const sprite = ASSETS.sprites[b.type];
+    const activeAnim = state.brownoutTimer <= 0 && !state.paused;
+
+    if (!unlocked) ctx.globalAlpha = 0.45;
+
+    if (b.type === 'belt') {
+      if (sprite) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(b.dir * Math.PI / 2);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(sprite.img, -tileSize / 2 + 2, -tileSize / 2 + 2, tileSize - 4, tileSize - 4);
+        if (b.tier > 1) {
+          ctx.fillStyle = b.tier === 3 ? 'rgba(232,121,249,0.28)' : 'rgba(56,189,248,0.28)';
+          ctx.fillRect(-tileSize / 2 + 2, -tileSize / 2 + 2, tileSize - 4, tileSize - 4);
+        }
+        ctx.restore();
+        // Direction cue: the belt texture is symmetrical, so mark where items exit.
+        ctx.save();
+        ctx.globalAlpha = 0.7;
+        drawArrow(cx + DX[b.dir] * tileSize * 0.28, cy + DY[b.dir] * tileSize * 0.28, b.dir, tileSize * 0.09, '#ffd37f');
+        ctx.restore();
+      } else {
+        // Upgraded procedural animated conveyor treads
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(b.dir * Math.PI / 2);
+        ctx.fillStyle = b.tier === 3 ? '#3b294d' : b.tier === 2 ? '#1f3447' : '#232934';
+        ctx.fillRect(-tileSize/2 + 3, -tileSize/2 + 4, tileSize - 6, tileSize - 8);
+        ctx.strokeStyle = b.tier === 3 ? '#e879f9' : b.tier === 2 ? '#38bdf8' : '#4b5563';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-tileSize/2 + 3, -tileSize/2 + 4, tileSize - 6, tileSize - 8);
+        // Animated chevrons
+        const phase = activeAnim ? ((now * 0.004 * TIER_SPEED[b.tier] * state.overclock) % 1) : 0;
+        ctx.strokeStyle = b.tier === 3 ? '#f0abfc' : b.tier === 2 ? '#7dd3fc' : '#9ca3af';
+        ctx.lineWidth = 1.5;
+        for (let i = -1; i <= 1; i++) {
+          const ox = ((i + phase) * (tileSize * 0.34));
+          if (Math.abs(ox) > tileSize * 0.36) continue;
+          ctx.beginPath();
+          ctx.moveTo(ox - 3, -tileSize * 0.2);
+          ctx.lineTo(ox + 3, 0);
+          ctx.lineTo(ox - 3, tileSize * 0.2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    } else if (sprite) {
+      // Loaded Sci-Fi RTS / Tiny Factory sprite for structure
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(sprite.img, px + 2, py + 2, tileSize - 4, tileSize - 4);
+      ctx.restore();
+      if (b.type === 'assembler') {
+        ctx.fillStyle = ITEMS[b.recipe].color;
+        ctx.fillRect(px + tileSize - 10, py + 4, 6, 6);
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(px + tileSize - 10, py + 4, 6, 6);
+      } else if (b.type === 'silo') {
+        ctx.fillStyle = 'rgba(0,0,0,0.68)';
+        ctx.fillRect(cx - 10, cy - 6, 20, 12);
+        ctx.fillStyle = b.siloMode === 'RELEASE' ? '#6ee7b7' : '#e9d5ff';
+        ctx.font = `bold ${Math.max(9, tileSize * 0.25)}px monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillText(b.storage.length, cx, cy + 3);
+      } else if (b.type === 'generator' && ASSETS.uiIcons.gen_badge) {
+        ctx.drawImage(ASSETS.uiIcons.gen_badge.img, cx - 7, cy - 7, 14, 14);
+      }
+      if (b.type !== 'generator') {
+        drawArrow(cx + DX[b.dir] * s * 0.34, cy + DY[b.dir] * s * 0.34, b.dir, tileSize * 0.14, '#ffd37f');
+      }
+    } else if (b.type === 'splitter') {
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(px + pad, py + pad, s, s);
+      ctx.strokeStyle = '#ffd37f';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px + pad, py + pad, s, s);
+      drawArrow(cx, cy, b.dir, tileSize * 0.22, '#ffd37f');
+    } else if (b.type === 'silo') {
+      ctx.fillStyle = b.siloMode === 'RELEASE' ? '#1e3a34' : '#2c2738';
+      ctx.fillRect(px + pad, py + pad, s, s);
+      ctx.strokeStyle = b.siloMode === 'RELEASE' ? '#34d399' : '#c084fc';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px + pad, py + pad, s, s);
+      ctx.fillStyle = '#fff';
+      ctx.font = `bold ${Math.max(9, tileSize * 0.26)}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(b.storage.length, cx, cy + 3);
+      drawArrow(cx + DX[b.dir] * s * 0.32, cy + DY[b.dir] * s * 0.32, b.dir, tileSize * 0.14, '#ffd37f');
+    } else if (b.type === 'miner') {
+      ctx.fillStyle = '#374151';
+      ctx.fillRect(px + pad, py + pad, s, s);
+      ctx.strokeStyle = '#9ca3af';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px + pad, py + pad, s, s);
+      // Spinning drill bit
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (activeAnim) ctx.rotate((now * 0.006 * TIER_SPEED[b.tier] * state.overclock));
+      ctx.fillStyle = '#ffd37f';
+      ctx.fillRect(-s * 0.18, -s * 0.18, s * 0.36, s * 0.36);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#b4882a';
+      ctx.fillRect(-s * 0.14, -s * 0.14, s * 0.28, s * 0.28);
+      ctx.restore();
+      drawArrow(cx + DX[b.dir] * s * 0.32, cy + DY[b.dir] * s * 0.32, b.dir, tileSize * 0.15, '#ffd37f');
+    } else if (b.type === 'smelter') {
+      ctx.fillStyle = '#432818';
+      ctx.fillRect(px + pad, py + pad, s, s);
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px + pad, py + pad, s, s);
+      // Glowing furnace vent
+      const glow = b.progress > 0 ? 0.65 + 0.35 * Math.sin(now * 0.015) : 0.2;
+      ctx.fillStyle = `rgba(249, 115, 22, ${glow})`;
+      ctx.fillRect(cx - s * 0.22, cy - s * 0.22, s * 0.44, s * 0.44);
+      ctx.fillStyle = b.progress > 0 ? '#fde047' : '#7c2d12';
+      ctx.fillRect(cx - s * 0.10, cy - s * 0.10, s * 0.20, s * 0.20);
+      drawArrow(cx + DX[b.dir] * s * 0.32, cy + DY[b.dir] * s * 0.32, b.dir, tileSize * 0.15, '#ffd37f');
+    } else if (b.type === 'assembler') {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(px + pad, py + pad, s, s);
+      ctx.strokeStyle = ITEMS[b.recipe].color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px + pad, py + pad, s, s);
+      ctx.fillStyle = ITEMS[b.recipe].color;
+      ctx.fillRect(cx - s * 0.18, cy - s * 0.18, s * 0.36, s * 0.36);
+      drawArrow(cx + DX[b.dir] * s * 0.32, cy + DY[b.dir] * s * 0.32, b.dir, tileSize * 0.15, '#ffd37f');
+    } else if (b.type === 'generator') {
+      ctx.fillStyle = '#14332b';
+      ctx.fillRect(px + pad, py + pad, s, s);
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px + pad, py + pad, s, s);
+      if (ASSETS.uiIcons.gen_badge) {
+        ctx.drawImage(ASSETS.uiIcons.gen_badge.img, cx - s * 0.28, cy - s * 0.28, s * 0.56, s * 0.56);
+      } else {
+        ctx.fillStyle = '#ffd37f';
+        ctx.font = `bold ${Math.max(12, tileSize * 0.42)}px monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillText('⚡', cx, cy + tileSize * 0.15);
+      }
+    }
+
+    if (b.type === 'silo' && state.clutch && b.storage.length) {
+      ctx.strokeStyle = '#ffd37f'; ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(now / 180));
+      ctx.strokeRect(px + 1, py + 1, tileSize - 2, tileSize - 2);
+      ctx.globalAlpha = 1;
+    }
+
+    // Tier pips (Mk2 / Mk3)
+    if (b.tier > 1) {
+      ctx.fillStyle = b.tier === 3 ? '#e879f9' : '#38bdf8';
+      for (let i = 0; i < b.tier; i++) {
+        ctx.fillRect(px + 4 + i * 5, py + 4, 3, 3);
+      }
+    }
+
+    // Machine progress bar
+    if ((b.type === 'miner' || b.type === 'smelter' || b.type === 'assembler') && b.progress > 0) {
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(px + 4, py + tileSize - 7, tileSize - 8, 3);
+      ctx.fillStyle = '#ffd37f';
+      ctx.fillRect(px + 4, py + tileSize - 7, (tileSize - 8) * Math.min(1, b.progress), 3);
+    }
+
+    // Moving item on belt/splitter (pixel ore sprite OR colorized SVG icon OR procedural square)
+    if ((b.type === 'belt' || b.type === 'splitter') && b.item) {
+      const offset = (b.progress - 0.5) * (tileSize * 0.72);
+      const ix = cx + DX[b.dir] * offset;
+      const iy = cy + DY[b.dir] * offset;
+      const itemImg = ASSETS.items[b.item]?.img || ASSETS.sprites[b.item]?.img;
+      if (itemImg) {
+        const sz = tileSize * 0.48;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(itemImg, ix - sz / 2, iy - sz / 2, sz, sz);
+      } else {
+        const col = ITEMS[b.item] ? ITEMS[b.item].color : ORES[b.item].color;
+        const ir = tileSize * 0.19;
+        ctx.fillStyle = col;
+        ctx.fillRect(ix - ir, iy - ir, ir * 2, ir * 2);
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(ix - ir, iy - ir, ir * 2, ir * 2);
+      }
+    }
+
+    ctx.globalAlpha = 1;
+  }
+
+  function drawArrow(cx, cy, dir, size, color) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(dir * Math.PI / 2);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(size, 0);
+    ctx.lineTo(-size * 0.6, -size * 0.7);
+    ctx.lineTo(-size * 0.6, size * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 8. INPUT HANDLING (AUTO-ROUTE BELTS, HOTKEYS, INSPECTOR, ZONES)
+  // =========================================================================
+  function getTileFromMouse(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - rect.left - offsetX) / tileSize);
+    const y = Math.floor((e.clientY - rect.top - offsetY) / tileSize);
+    if (x >= 0 && x < GRID_W && y >= 0 && y < GRID_H) return { x, y };
+    return null;
+  }
+
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  canvas.addEventListener('pointerdown', e => {
+    if (state.paused || state.gameOver) return;
+    const pos = getTileFromMouse(e);
+    if (!pos) return;
+
+    if (e.button === 2) {
+      demolishAt(pos.x, pos.y);
+      return;
+    }
+
+    state.isDragging = true;
+    state.lastDragTile = pos;
+    handleTileClick(pos.x, pos.y);
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    const pos = getTileFromMouse(e);
+    state.hoverTile = pos;
+    const ht = pos && grid[pos.y][pos.x].b;
+    if (ht && !state.isDragging) showTip(e, ht.type, ht, 0); else hideTip();
+    if (!state.isDragging || !pos || state.paused) return;
+    if (state.lastDragTile && state.lastDragTile.x === pos.x && state.lastDragTile.y === pos.y) return;
+
+    if (state.activeTool === 'belt' && state.lastDragTile) {
+      const dx = pos.x - state.lastDragTile.x;
+      const dy = pos.y - state.lastDragTile.y;
+      if (Math.abs(dx) + Math.abs(dy) === 1) {
+        let dir = 0;
+        if (dx === 1) dir = 0;
+        else if (dy === 1) dir = 1;
+        else if (dx === -1) dir = 2;
+        else if (dy === -1) dir = 3;
+        state.buildDir = dir;
+
+        const prevTile = grid[state.lastDragTile.y][state.lastDragTile.x];
+        if (prevTile.b && prevTile.b.type === 'belt') {
+          prevTile.b.dir = dir;
+        }
+        placeBuildingAt(pos.x, pos.y, 'belt', dir);
+      }
+    } else if (state.activeTool === 'demolish') {
+      demolishAt(pos.x, pos.y);
+    }
+
+    state.lastDragTile = pos;
+  });
+
+  window.addEventListener('pointerup', () => {
+    state.isDragging = false;
+    state.lastDragTile = null;
+  });
+
+  function handleTileClick(x, y) {
+    const tile = grid[y][x];
+
+    if (!isTileUnlocked(tile)) {
+      if (tile.zone === 'center' && state.round < 4) { showToast('Center Zone opens in Round 4!'); return; }
+      if (tile.zone === 'mid' && state.round < 2) { showToast('Mid-Island opens in Round 2!'); return; }
+      const cost = getZoneCost(tile.zone);
+      if (state.cash >= cost) {
+        state.cash -= cost;
+        if (tile.zone === 'mid') state.midUnlocked = true;
+        if (tile.zone === 'center') state.centerUnlocked = true;
+        showToast(`${tile.zone === 'mid' ? 'MID-ISLAND' : 'CENTER ZONE'} UNLOCKED!`);
+        updateHUD();
+      } else {
+        showToast(`Need $${cost} to unlock this zone!`);
+      }
+      return;
+    }
+
+    if (tile.isSellDock) return;
+
+    if (state.activeTool === 'demolish') { demolishAt(x, y); return; }
+    if (state.activeTool === 'upgrade') { if (tile.b) upgradeBuilding(tile); return; }
+    if (state.activeTool === 'select') { if (tile.b) openInspector(tile); else closeInspector(); return; }
+
+    if (tile.b) {
+      openInspector(tile);
+    } else if (BUILDINGS[state.activeTool]) {
+      placeBuildingAt(x, y, state.activeTool, state.buildDir);
+    }
+  }
+
+  function placeBuildingAt(x, y, type, dir) {
+    const tile = grid[y][x];
+    if (!isTileUnlocked(tile) || tile.isSellDock || tile.b) return;
+    if (type === 'miner' && !tile.ore) {
+      showToast('Miners must be placed on an Ore patch!');
+      return;
+    }
+    if (type === 'miner' && ((tile.ore === 'silicon_ore' && state.round < 3) || (tile.ore === 'gold_ore' && state.round < 4))) {
+      showToast(tile.ore === 'silicon_ore' ? 'Silicon unlocks in Round 3' : 'Gold unlocks in Round 4');
+      return;
+    }
+    const cost = getBuildCost(type);
+    if (state.cash < cost) {
+      showToast(`Not enough cash! Need $${cost}`);
+      return;
+    }
+    state.cash -= cost;
+    tile.b = createBuilding(type, dir);
+    renderDock();
+    updateHUD();
+  }
+
+  function demolishAt(x, y) {
+    const tile = grid[y][x];
+    if (!tile.b || !isTileUnlocked(tile)) return;
+    const refund = Math.round(BUILDINGS[tile.b.type].C0 * 0.75);
+    state.cash += refund;
+    tile.b = null;
+    if (state.selectedTile && state.selectedTile.x === x && state.selectedTile.y === y) {
+      closeInspector();
+    }
+    renderDock();
+    updateHUD();
+  }
+
+  function upgradeBuilding(tile) {
+    const b = tile.b;
+    const cost = getUpgradeCost(b);
+    if (cost === null) {
+      showToast('Already at max tier (Mk3)!');
+      return;
+    }
+    if (state.cash < cost) {
+      showToast(`Need $${cost} to upgrade to Mk${b.tier + 1}`);
+      return;
+    }
+    state.cash -= cost;
+    b.tier++;
+    showToast(`Upgraded ${BUILDINGS[b.type].name} to Mk${b.tier}!`);
+    if (state.selectedTile === tile) openInspector(tile);
+    updateHUD();
+  }
+
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && isAssetModalOpen()) { closeAssetModal(); return; }
+    if (state.paused || state.gameOver) return;
+    const k = e.key.toLowerCase();
+    if (k === 'r') {
+      state.buildDir = (state.buildDir + 1) % 4;
+      if (state.selectedTile && state.selectedTile.b) {
+        state.selectedTile.b.dir = (state.selectedTile.b.dir + 1) % 4;
+      }
+      showToast(`Direction: ${['RIGHT →', 'DOWN ↓', 'LEFT ←', 'UP ↑'][state.buildDir]}`);
+    } else if (k === 'escape' || k === 'q') {
+      setTool('select');
+    } else if (k === 'u') {
+      setTool('upgrade');
+    } else if (k === 'x') {
+      setTool('demolish');
+    } else {
+      for (const [bKey, def] of Object.entries(BUILDINGS)) {
+        if (def.key === k) { setTool(bKey); break; }
+      }
+    }
+  });
+
+  // =========================================================================
+  // 9. UI RENDERING (DOCK, MARKET, INSPECTOR, HUD, ASSET MANAGER MODAL)
+  // =========================================================================
+  function setTool(tool) {
+    if (UNLOCK_ROUND[tool] && state.round < UNLOCK_ROUND[tool]) { showToast(`${BUILDINGS[tool].name} unlocks in Round ${UNLOCK_ROUND[tool]}`); return; }
+    state.activeTool = tool;
+    renderDock();
+  }
+
+  function renderDock() {
+    const gridEl = document.getElementById('dock-grid');
+    gridEl.innerHTML = '';
+
+    const entries = [];
+    for (const [k, def] of Object.entries(BUILDINGS)) {
+      if (state.activeCat === 'all' || def.cat === state.activeCat) {
+        entries.push({ id: k, isTool: false, ...def });
+      }
+    }
+    for (const [k, def] of Object.entries(TOOLS)) {
+      if (state.activeCat === 'all' || def.cat === state.activeCat) {
+        entries.push({ id: k, isTool: true, ...def });
+      }
+    }
+
+    entries.forEach(item => {
+      const btn = document.createElement('div');
+      const lock = UNLOCK_ROUND[item.id] && state.round < UNLOCK_ROUND[item.id];
+      btn.className = 'build-tile' + (state.activeTool === item.id ? ' active' : '') + (lock ? ' locked' : '');
+      const cost = lock ? 'ROUND ' + UNLOCK_ROUND[item.id] : item.isTool ? '' : `$${getBuildCost(item.id)}`;
+      const cantAfford = !item.isTool && state.cash < getBuildCost(item.id);
+      const pwr = !item.isTool && item.power !== 0
+        ? (item.power > 0 ? `${item.power}kW` : `+${-item.power}kW`)
+        : '';
+
+      const keyCapUrl = ASSETS.keycaps[item.key.toLowerCase()];
+      const keyHtml = keyCapUrl
+        ? `<img src="${keyCapUrl}" alt="${item.key}">`
+        : item.key;
+
+      const thumbUrl = item.isTool
+        ? ASSETS.uiIcons['tool_' + item.id]
+        : ASSETS.sprites[item.id]?.url;
+      const thumbHtml = thumbUrl ? `<img class="build-thumb" src="${thumbUrl}" alt="">` : '';
+
+      btn.innerHTML = `
+        <span class="build-key">${keyHtml}</span>
+        ${thumbHtml}
+        <span class="build-name" style="${thumbUrl ? '' : 'margin-top:10px;'}">${item.name}</span>
+        <span class="build-cost ${cantAfford ? 'cant-afford' : ''}">${cost || pwr || 'TOOL'}</span>
+      `;
+      btn.onclick = () => setTool(item.id);
+      btn.onmousemove = e => showTip(e, item.id, null, lock ? UNLOCK_ROUND[item.id] : 0);
+      btn.onmouseleave = hideTip;
+      gridEl.appendChild(btn);
+    });
+  }
+
+  document.querySelectorAll('.cat-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.activeCat = btn.dataset.cat;
+      renderDock();
+    };
+  });
+
+  function renderMarket() {
+    const list = document.getElementById('market-list');
+    list.innerHTML = '';
+    const surgeTag = document.getElementById('surge-tag');
+    if (state.surgeItem) {
+      surgeTag.textContent = `3.5x ${ITEMS[state.surgeItem].short.toUpperCase()}`;
+      surgeTag.style.color = '#ffd37f';
+    } else {
+      surgeTag.textContent = 'NO SURGE';
+      surgeTag.style.color = '#9ca3af';
+    }
+
+    SELLABLE_KEYS.forEach(k => {
+      const item = ITEMS[k];
+      const p = state.marketP[k];
+      const m = state.marketMult[k];
+      const isSurge = state.surgeItem === k;
+      const multColor = m >= 1.15 ? '#6ee7b7' : m <= 0.75 ? '#ff5c5c' : '#e5e7eb';
+      const iconUrl = ASSETS.items[k]?.url;
+
+      const row = document.createElement('div');
+      row.className = 'market-row' + (isSurge ? ' surge' : '');
+      row.innerHTML = `
+        ${iconUrl ? `<img class="item-icon-img" src="${iconUrl}" alt="">` : `<span class="item-dot" style="background:${item.color};"></span>`}
+        <span>${item.short}</span>
+        <span style="text-align:right;font-weight:700;color:#ffd37f;">$${p >= 10 ? p.toFixed(1) : p.toFixed(2)}</span>
+        <span style="text-align:right;color:${multColor};font-weight:700;">${isSurge ? '3.5x!' : m.toFixed(2) + 'x'}</span>
+      `;
+      list.appendChild(row);
+    });
+  }
+
+  function openInspector(tile) {
+    state.selectedTile = tile;
+    const b = tile.b;
+    const panel = document.getElementById('hud-inspector');
+    const hint = document.getElementById('hud-hint');
+    const title = document.getElementById('insp-title');
+    const body = document.getElementById('insp-body');
+
+    panel.style.display = 'block';
+    hint.style.display = 'none';
+    title.textContent = `${BUILDINGS[b.type].name} (Mk${b.tier})`;
+
+    let html = '';
+
+    if (b.type === 'assembler') {
+      html += `<div style="font-size:10px;color:var(--text-dim);margin-bottom:4px;">SWAP RECIPE ON THE FLY:</div>`;
+      ASSEMBLER_RECIPES.forEach(rk => {
+        const rec = ITEMS[rk];
+        const reqStr = Object.entries(rec.inputs).map(([ik, q]) => `${q}x ${ITEMS[ik] ? ITEMS[ik].short : ORES[ik].name.split(' ')[0]}`).join(' + ');
+        html += `
+          <button class="m-btn recipe-btn ${b.recipe === rk ? 'active' : ''}" data-rec="${rk}">
+            <span>${rec.name}</span>
+            <span style="font-size:9px;color:var(--text-dim);">${reqStr}</span>
+          </button>
+        `;
+      });
+    } else if (b.type === 'silo') {
+      html += `
+        <div style="margin-bottom:6px;">Stored: <b>${b.storage.length} / 40</b></div>
+        <button class="m-btn ${b.siloMode === 'RELEASE' ? 'active' : ''}" id="btn-silo-toggle" style="width:100%;padding:6px;">
+          MODE: ${b.siloMode} (CLICK TO ${b.siloMode === 'HOLD' ? 'RELEASE AMBUSH' : 'HOLD'})
+        </button>
+      `;
+    } else {
+      html += `<div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">Facing: ${['RIGHT','DOWN','LEFT','UP'][b.dir]} (Press R to rotate)</div>`;
+    }
+
+    const upCost = getUpgradeCost(b);
+    if (upCost !== null) {
+      html += `<button class="m-btn" id="btn-insp-upgrade" style="width:100%;margin-top:6px;border-color:var(--accent);color:var(--accent);">UPGRADE TO Mk${b.tier + 1} ($${upCost})</button>`;
+    }
+
+    body.innerHTML = html;
+
+    body.querySelectorAll('[data-rec]').forEach(btn => {
+      btn.onclick = () => {
+        b.recipe = btn.dataset.rec;
+        b.inputs = {};
+        b.progress = 0;
+        openInspector(tile);
+      };
+    });
+
+    const siloBtn = document.getElementById('btn-silo-toggle');
+    if (siloBtn) {
+      siloBtn.onclick = () => {
+        b.siloMode = b.siloMode === 'HOLD' ? 'RELEASE' : 'HOLD';
+        openInspector(tile);
+      };
+    }
+
+    const upBtn = document.getElementById('btn-insp-upgrade');
+    if (upBtn) upBtn.onclick = () => upgradeBuilding(tile);
+  }
+
+  function closeInspector() {
+    state.selectedTile = null;
+    document.getElementById('hud-inspector').style.display = 'none';
+    document.getElementById('hud-hint').style.display = 'block';
+  }
+  document.getElementById('insp-close').onclick = closeInspector;
+
+  // Overclock buttons
+  function updateOverclockButtons() {
+    document.querySelectorAll('#oc-buttons .m-btn').forEach(btn => {
+      btn.classList.toggle('active', parseFloat(btn.dataset.oc) === state.overclock);
+    });
+  }
+  document.querySelectorAll('#oc-buttons .m-btn').forEach(btn => {
+    btn.onclick = () => {
+      if (state.brownoutTimer > 0) return;
+      state.overclock = parseFloat(btn.dataset.oc);
+      updateOverclockButtons();
+    };
+  });
+
+  // Sim speed toggle
+  document.getElementById('btn-speed').onclick = () => {
+    state.simSpeed = state.simSpeed === 1 ? 2 : 1;
+    document.getElementById('btn-speed').textContent = `${state.simSpeed}x SPD`;
+    document.getElementById('btn-speed').classList.toggle('active', state.simSpeed === 2);
+  };
+
+  // Asset Manager Modal
+  let assetModalOpen = false;
+  let wasPausedBeforeAssets = false;
+  function isAssetModalOpen() { return assetModalOpen; }
+
+  function openAssetModal() {
+    wasPausedBeforeAssets = state.paused;
+    state.paused = true;
+    assetModalOpen = true;
+    document.getElementById('modal-content').classList.add('wide');
+    renderAssetModal();
+  }
+
+  function closeAssetModal() {
+    assetModalOpen = false;
+    document.getElementById('modal-content').classList.remove('wide');
+    closeModal();
+    if (!state.gameOver) state.paused = wasPausedBeforeAssets;
+  }
+
+  function renderAssetModal() {
+    const packCards = Object.entries(ASSETS.packs).map(([k, p]) => `
+      <div class="pack-card ${p.loaded ? 'loaded' : ''}">
+        <div>
+          <div style="font-weight:700;color:${p.loaded ? 'var(--success)' : 'var(--text-main)'};">${p.name}</div>
+          <div style="font-size:9.5px;color:var(--text-dim);">${p.file}</div>
+        </div>
+        <span class="pack-badge">${p.loaded ? `LOADED (${p.count})` : 'PENDING'}</span>
+      </div>
+    `).join('');
+
+    let bodyHtml = '';
+    if (ASSETS.modalTab === 'packs') {
+      bodyHtml = `
+        <div class="am-dropzone" id="am-dropzone">
+          <div style="font-size:13px;font-weight:800;color:var(--accent);margin-bottom:4px;">DROP ALL 7 .ZIP PACKS HERE OR CLICK TO BROWSE</div>
+          <div style="font-size:10.5px;color:var(--text-dim);">Auto-maps Workshop Factory, Pixel Ores, Game-Icons SVGs, Tiny Factory, Sci-Fi RTS, Space UI & Input Prompts</div>
+          <input type="file" id="am-file-input" accept=".zip,.png,.svg,.ttf" multiple style="display:none;">
+        </div>
+        <div class="pack-grid">${packCards}</div>
+      `;
+    } else {
+      const slotButtons = SPRITE_SLOTS.map(s => {
+        const cur = ASSETS.sprites[s.id];
+        return `
+          <button class="m-btn slot-btn ${ASSETS.pickerSlot === s.id ? 'active' : ''}" data-slot="${s.id}">
+            <span>${s.label}</span>
+            ${cur ? `<img class="slot-preview" src="${cur.url}" alt="">` : `<span style="font-size:9px;color:var(--text-dim);">AUTO</span>`}
+          </button>
+        `;
+      }).join('');
+
+      const lib = ASSETS.library[ASSETS.pickerSource] || [];
+      const curAssigned = ASSETS.sprites[ASSETS.pickerSlot]?.name;
+      const thumbsHtml = lib.length
+        ? lib.map((item, idx) => `
+            <div class="thumb-item ${curAssigned === item.name ? 'selected' : ''}" data-tidx="${idx}" title="${item.name}">
+              <img src="${item.url}" alt="${item.name}">
+              <span>${item.name.replace(/\.png$/i,'')}</span>
+            </div>
+          `).join('')
+        : `<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--text-dim);">Drop the matching .zip pack first to browse its sprites.</div>`;
+
+      bodyHtml = `
+        <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;flex-wrap:wrap;">
+          <span style="font-size:10.5px;color:var(--text-dim);">SOURCE PACK:</span>
+          <button class="m-btn ${ASSETS.pickerSource === 'workshop' ? 'active' : ''}" data-src="workshop">Workshop Factory (${ASSETS.library.workshop.length})</button>
+          <button class="m-btn ${ASSETS.pickerSource === 'tiny' ? 'active' : ''}" data-src="tiny">Tiny Factory (${ASSETS.library.tiny.length})</button>
+          <button class="m-btn ${ASSETS.pickerSource === 'rts' ? 'active' : ''}" data-src="rts">Sci-Fi RTS (${ASSETS.library.rts.length})</button>
+          <button class="m-btn ${ASSETS.pickerSource === 'ores' ? 'active' : ''}" data-src="ores">Pixel Ores (${ASSETS.library.ores.length})</button>
+        </div>
+        <div class="picker-layout">
+          <div class="slot-list">${slotButtons}</div>
+          <div class="thumb-grid">${thumbsHtml}</div>
+        </div>
+      `;
+    }
+
+    showModal(`
+      <div class="modal-title">
+        <span>ASSET MANAGER & SPRITE PICKER</span>
+        <button class="m-btn" id="am-close">CLOSE ✕</button>
+      </div>
+      <div class="am-tabs">
+        <button class="m-btn ${ASSETS.modalTab === 'packs' ? 'active' : ''}" id="tab-packs">PACK LOADER (7)</button>
+        <button class="m-btn ${ASSETS.modalTab === 'picker' ? 'active' : ''}" id="tab-picker">VISUAL SPRITE PICKER</button>
+      </div>
+      ${bodyHtml}
+    `);
+
+    document.getElementById('am-close').onclick = closeAssetModal;
+    document.getElementById('tab-packs').onclick = () => { ASSETS.modalTab = 'packs'; renderAssetModal(); };
+    document.getElementById('tab-picker').onclick = () => { ASSETS.modalTab = 'picker'; renderAssetModal(); };
+
+    const dz = document.getElementById('am-dropzone');
+    const fi = document.getElementById('am-file-input');
+    if (dz && fi) {
+      dz.onclick = () => fi.click();
+      fi.onchange = e => handleDroppedFiles(e.target.files);
+      dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); };
+      dz.ondragleave = () => dz.classList.remove('over');
+      dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); handleDroppedFiles(e.dataTransfer.files); };
+    }
+
+    document.querySelectorAll('[data-slot]').forEach(btn => {
+      btn.onclick = () => { ASSETS.pickerSlot = btn.dataset.slot; renderAssetModal(); };
+    });
+    document.querySelectorAll('[data-src]').forEach(btn => {
+      btn.onclick = () => { ASSETS.pickerSource = btn.dataset.src; renderAssetModal(); };
+    });
+    document.querySelectorAll('[data-tidx]').forEach(el => {
+      el.onclick = () => {
+        const entry = ASSETS.library[ASSETS.pickerSource][+el.dataset.tidx];
+        if (entry) {
+          setSpriteSlot(ASSETS.pickerSlot, entry);
+          renderDock();
+          renderAssetModal();
+          showToast(`Assigned ${entry.name} to ${ASSETS.pickerSlot}`);
+        }
+      };
+    });
+  }
+
+  document.getElementById('btn-assets').onclick = openAssetModal;
+  document.getElementById('asset-prompt-open').onclick = openAssetModal;
+  document.getElementById('asset-prompt-close').onclick = () => {
+    document.getElementById('asset-prompt-badge').style.display = 'none';
+  };
+
+  // Global drag-and-drop anywhere on page
+  let dragDepth = 0;
+  window.addEventListener('dragenter', e => {
+    e.preventDefault();
+    dragDepth++;
+    document.getElementById('drag-overlay').style.display = 'flex';
+  });
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('dragleave', e => {
+    e.preventDefault();
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) document.getElementById('drag-overlay').style.display = 'none';
+  });
+  window.addEventListener('drop', e => {
+    e.preventDefault();
+    dragDepth = 0;
+    document.getElementById('drag-overlay').style.display = 'none';
+    if (e.dataTransfer.files && e.dataTransfer.files.length) {
+      handleDroppedFiles(e.dataTransfer.files);
+    }
+  });
+
+  function updateHUD() {
+    document.getElementById('val-cash').textContent = `$${Math.floor(state.cash).toLocaleString()}`;
+    const rev5s = state.revHistory.reduce((s, r) => s + r.amt, 0) / 5;
+    document.getElementById('val-rev').textContent = `+$${rev5s.toFixed(1)}/s`;
+
+    const loadPct = state.powerCap > 0 ? Math.round((state.powerDemand / state.powerCap) * 100) : 0;
+    document.getElementById('val-power').textContent = `${Math.round(state.powerDemand)} / ${state.powerCap} kW (${loadPct}%)`;
+    const pBar = document.getElementById('bar-power');
+    pBar.style.width = `${Math.min(100, loadPct)}%`;
+    pBar.style.background = loadPct > 100 ? 'linear-gradient(90deg,#dc2626,#f87171)' : 'linear-gradient(90deg,#059669,#34d399)';
+
+    document.getElementById('val-stress').textContent = `${Math.round(state.gridStress)}%`;
+    document.getElementById('bar-stress').style.width = `${state.gridStress}%`;
+    document.getElementById('bar-stress').classList.toggle('hot', state.gridStress >= 70);
+    if (state.countdown > 0) banner(Math.ceil(state.countdown), '32 factories entered. Lay belts now. Match starts at 0.', 0);
+
+    const yPct = Math.round(getCoastalYield() * 100);
+    const yEl = document.getElementById('val-yield');
+    yEl.textContent = `COAST: ${yPct}%`;
+    yEl.style.color = yPct < 100 ? '#fb923c' : '#6ee7b7';
+
+    const bBanner = document.getElementById('brownout-banner');
+    if (state.brownoutTimer > 0) {
+      bBanner.style.display = 'block';
+      document.getElementById('brownout-sec').textContent = state.brownoutTimer.toFixed(1);
+    } else {
+      bBanner.style.display = 'none';
+    }
+
+    document.getElementById('duel-round').textContent = `ROUND ${state.round} / 5`;
+    document.getElementById('duel-alive').textContent = `${ACTIVE_PLAYERS_BY_ROUND[state.round - 1]} ALIVE`;
+    const mins = Math.floor(state.roundTime / 60);
+    const secs = Math.floor(state.roundTime % 60);
+    document.getElementById('duel-timer').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+    const pRev = Math.round(state.playerRoundRev);
+    const rRev = Math.round(state.rivalRoundRev);
+    document.getElementById('duel-you').textContent = `YOU: $${pRev.toLocaleString()}`;
+    document.getElementById('duel-rival').textContent = `${state.rivalName}: $${rRev.toLocaleString()}`;
+    const total = pRev + rRev;
+    const pct = total > 0 ? clamp((pRev / total) * 100, 8, 92) : 50;
+    document.getElementById('tug-player').style.width = `${pct}%`;
+
+    document.getElementById('rival-export').textContent = ITEMS[state.rivalExport].name.toUpperCase() + (state.rivalPending ? ' → ' + ITEMS[state.rivalPending.item].short.toUpperCase() + '?' : '');
+    const diff = pRev - rRev;
+    const diffEl = document.getElementById('duel-diff');
+    diffEl.textContent = diff >= 0 ? `+$${diff.toLocaleString()} AHEAD` : `-$${Math.abs(diff).toLocaleString()} BEHIND`;
+    diffEl.style.color = diff >= 0 ? '#6ee7b7' : '#ff5c5c';
+
+    const clutch = document.getElementById('clutch-alert');
+    const on = state.roundTime > 0 && state.roundTime <= 20 && diff < 0 && !state.gameOver;
+    state.clutch = on;
+    document.querySelector('.tug-wrap').classList.toggle('flash', on);
+    document.querySelector('[data-oc="2"]').classList.toggle('clutch', on && state.brownoutTimer <= 0);
+    if (on) {
+      clutch.style.display = 'block';
+      clutch.textContent = `-$${Math.abs(diff).toLocaleString()} · TAP: DUMP SILOS · OVERCLOCK 2.0x!`;
+      const t = Math.ceil(state.roundTime);
+      if (t !== state.lastTick) { state.lastTick = t; sfx(880, .06); }
+    } else clutch.style.display = 'none';
+  }
+
+  const TIPS = {
+    belt: { n: 'Belt', d: 'Carries one item per step in the direction it faces. Drag to auto-route corners.', ex: ['Iron Plate → Belt → Belt → SELL dock'] },
+    splitter: { n: 'Splitter', d: 'Splits one input into up to 3 outputs (straight, left, right), rotating between them. Unlocks Round 2.', ex: ['Iron Plate → ↑ lane + → lane + ↓ lane'] },
+    silo: { n: 'Silo', d: 'Stores up to 40 items. HOLD stockpiles, RELEASE dumps onto the belt. Click it to toggle.', ex: ['Items in → HOLD (stock up)', 'RELEASE → belt → SELL (last-20s dump)'] },
+    miner: { n: 'Miner', d: 'Must sit on an ore patch. Digs ore and pushes it forward. Mk2/Mk3 dig 2x/4x faster.', ex: ['Iron patch → Iron Ore', 'Copper patch → Copper Ore'] },
+    smelter: { n: 'Smelter', d: 'Melts raw ore into Tier 1 goods you can sell.', ex: ['Iron Ore → I.Plate ($2)', 'Copper Ore → C.Wire ($2)'] },
+    assembler: { n: 'Assembler', d: 'Crafts higher-tier goods from belt inputs. Click it to swap recipe. Unlocks Round 2.', ex: ['2× I.Plate → Gear ($7)', 'I.Plate + C.Wire → Circuit ($12)', 'Circuit + Silicon Ore → Chip ($32)', 'Chip + Gold Ore → Quantum ($75)'] },
+    generator: { n: 'Generator', d: 'Adds +50 kW grid capacity so you can Overclock without a brownout.', ex: ['Grid 50 kW → 100 kW'] },
+    upgrade: { n: 'Upgrade [U]', d: 'Click a miner, smelter, assembler or belt to raise its tier.', ex: ['Mk1 → Mk2 (2x speed) → Mk3 (4x speed)', 'Higher tiers draw more power'] },
+    demolish: { n: 'Demolish [X]', d: 'Remove a building for a 75% refund. Right-click works too.', ex: ['Click or drag over buildings'] },
+    select: { n: 'Inspect [Q]', d: 'Click a building to open its panel (recipes, silo mode, upgrade).', ex: ['Click machine → inspector'] }
+  };
+
+  function hideTip() { document.getElementById('tooltip').style.display = 'none'; }
+  function showTip(e, id, b, lockRound) {
+    const t = TIPS[id], el = document.getElementById('tooltip');
+    if (!t) { hideTip(); return; }
+    let ex = t.ex;
+    if (b && id === 'assembler') {
+      const r = ITEMS[b.recipe];
+      ex = ['Now: ' + Object.entries(r.inputs).map(([k, q]) => q + '× ' + (ITEMS[k] ? ITEMS[k].short : ORES[k].name)).join(' + ') + ' → ' + r.short];
+    }
+    el.innerHTML = `<b>${t.n}</b><div>${t.d}</div><div class="ex">${ex.join('<br>')}</div>` + (lockRound ? `<div class="lk">🔒 Unlocks in Round ${lockRound}</div>` : '');
+    el.style.display = 'block';
+    let x = e.clientX + 14, y = e.clientY - el.offsetHeight - 14;
+    if (x + el.offsetWidth > window.innerWidth - 8) x = e.clientX - el.offsetWidth - 14;
+    if (y < 8) y = e.clientY + 18;
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+  }
+
+  let bannerTimer = null, ac = null;
+  function sfx(f, d = .12) {
+    try { ac = ac || new AudioContext(); const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'square'; o.frequency.value = f; g.gain.value = .04;
+      g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d);
+      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) {}
+  }
+  function banner(title, sub, ms) {
+    const el = document.getElementById('center-banner');
+    el.innerHTML = `<b>${title}</b><span>${sub}</span>`; el.style.opacity = 1;
+    clearTimeout(bannerTimer);
+    if (ms) bannerTimer = setTimeout(() => { el.style.opacity = 0; }, ms);
+  }
+  function announceRound() {
+    const i = ROUND_INFO[state.round - 1];
+    banner(`ROUND ${state.round}: ${i.t}`, i.f, 3200);
+    document.getElementById('zone-hint').textContent = i.f;
+    sfx(660, .15);
+  }
+  function saveBest(r) {
+    try { const b = Math.max(+localStorage.getItem('cio_best') || 0, r); localStorage.setItem('cio_best', b); return b; } catch (e) { return r; }
+  }
+  function dumpSilos() {
+    let n = 0;
+    grid.forEach(row => row.forEach(t => { if (t.b && t.b.type === 'silo' && t.b.storage.length) { t.b.siloMode = 'RELEASE'; n += t.b.storage.length; } }));
+    showToast(n ? `DUMPING ${n} STOCKPILED ITEMS!` : 'No stockpiled silos. Hit Overclock!');
+  }
+  document.getElementById('clutch-alert').onclick = dumpSilos;
+  window.addEventListener('keydown', e => {
+    if (state.gameOver && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); initGame(); }
+  });
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.opacity = '1';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2400);
+  }
+
+  function showModal(html) {
+    document.getElementById('modal-content').innerHTML = html;
+    document.getElementById('modal-backdrop').style.display = 'flex';
+  }
+  function closeModal() {
+    document.getElementById('modal-backdrop').style.display = 'none';
+  }
+
+  // =========================================================================
+  // 10. MAIN ANIMATION LOOP
+  // =========================================================================
+  let lastTime = performance.now();
+  let hudAccum = 0;
+
+  function loop(now) {
+    const rawDt = Math.min(0.1, (now - lastTime) / 1000);
+    lastTime = now;
+
+    stepSimulation(rawDt * state.simSpeed);
+    render();
+
+    hudAccum += rawDt;
+    if (hudAccum >= 0.1) {
+      hudAccum = 0;
+      updateHUD();
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  window.onload = () => {
+    initGame();
+    tryLoadLocalAssets();
+    requestAnimationFrame(loop);
+  };
+})();
+</script>
+</body>
+</html>
