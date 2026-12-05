@@ -2,7 +2,9 @@
 
 A single-page factory-building survival game. Build miners, smelters, assemblers and conveyor lines, survive five two-minute rounds, and out-profit a rival factory in a live market.
 
-The game is a self-contained `index.html` plus the pixel-art assets it uses. It does not need a build step.
+**Play online:** https://muammar-rafiqi.github.io/conveyor.io/
+
+The game is a self-contained `index.html` plus the pixel-art assets it uses. It does not need a build step. It is published on GitHub Pages from the `main` branch.
 
 ## Run it
 
